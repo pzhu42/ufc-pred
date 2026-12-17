@@ -1,0 +1,26 @@
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE & AI rules
+.cursor/
+.vscode/
+.idea/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Raw data & model artifacts (keep directory structure via .gitkeep)
+data/raw/*.csv
+data/raw/*.db
+data/processed/*.csv
+*.pkl
+*.joblib
+
+# Environment variables & OS files
+.env
+.DS_Store
+Thumbs.db
