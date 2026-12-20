@@ -12,7 +12,7 @@ pip install -r requirements.txt
 
 ## Scraping
 
-Scrape completed UFC events from [UFCStats](http://ufcstats.com) into `data/raw/events.csv` and `data/raw/fights.csv`:
+Scrape completed UFC events, bouts and per-round fight stats from [UFCStats](http://ufcstats.com) into `data/raw/events.csv`, `data/raw/fights.csv` and `data/raw/fight_stats.csv`:
 
 ```bash
 python -m src.scraper.ufcstats --limit 5   # 5 most recent events
