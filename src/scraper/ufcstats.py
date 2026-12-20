@@ -5,9 +5,10 @@ from pathlib import Path
 
 from .fetch import CACHE_DIR, MIN_DELAY, UFCStatsClient
 from .load import OUTPUT_DIR, CsvLoader, Loader
-from .models import EVENTS, FIGHT_STATS, FIGHTS, Event, EventListing, Fight, FightStats
+from .models import EVENTS, FIGHT_STATS, FIGHTERS, FIGHTS, Event, EventListing, Fight, Fighter, FightStats
 from .parse import parse_event, parse_event_list, parse_fights
 from .parse_fight import merge_fight_detail, parse_fight_detail, parse_fight_stats
+from .parse_fighter import parse_fighter
 from .urls import EVENTS_URL
 
 log = logging.getLogger(__name__)
@@ -60,17 +61,37 @@ def scrape_fight_details(client: UFCStatsClient, fights: list[Fight]) -> tuple[l
     return enriched, stats
 
 
+def scrape_fighters(client: UFCStatsClient, fights: list[Fight]) -> list[Fighter]:
+    """Scrape static profile attributes for every fighter appearing in `fights`."""
+    fighter_ids = sorted({fid for f in fights for fid in (f.fighter_1_id, f.fighter_2_id)})
+    fighters = []
+    for i, fighter_id in enumerate(fighter_ids, 1):
+        try:
+            page = client.get(f"/fighter-details/{fighter_id}")
+            fighter = parse_fighter(page.html, fighter_id, page.fetched_at)
+        except Exception:
+            log.exception("Failed to scrape fighter %s", fighter_id)
+            continue
+        if fighter:
+            fighters.append(fighter)
+        if i % 25 == 0 or i == len(fighter_ids):
+            log.info("Fighters [%d/%d]", i, len(fighter_ids))
+    return fighters
+
+
 def run(client: UFCStatsClient, loader: Loader, limit: int | None = None) -> None:
-    """Scrape events, bouts and fight details, then upsert all three tables."""
+    """Scrape events, bouts, fight details and fighters, then upsert all four tables."""
     events, fights = scrape_events(client, limit)
     fights, stats = scrape_fight_details(client, fights)
+    fighters = scrape_fighters(client, fights)
     loader.upsert(EVENTS, events)
     loader.upsert(FIGHTS, fights)
     loader.upsert(FIGHT_STATS, stats)
+    loader.upsert(FIGHTERS, fighters)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Scrape completed UFC events, bouts and fight stats from ufcstats.com")
+    parser = argparse.ArgumentParser(description="Scrape completed UFC events, bouts, fight stats and fighters from ufcstats.com")
     parser.add_argument("--limit", type=int, default=None, help="only scrape the N most recent events")
     parser.add_argument("--delay", type=float, default=MIN_DELAY, help="seconds between requests (min 1.0)")
     parser.add_argument("--refresh", action="store_true", help="ignore the HTML cache and refetch every page")
