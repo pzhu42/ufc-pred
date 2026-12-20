@@ -93,6 +93,18 @@ class FightStats:
     ground_attempted: int | None = None
 
 
+@dataclass(frozen=True, kw_only=True)
+class Fighter:
+    fighter_id: str
+    name: str
+    nickname: str | None
+    height_cm: float | None
+    reach_cm: float | None
+    stance: str | None
+    dob: str | None
+    scraped_at: str
+
+
 @dataclass(frozen=True)
 class Table:
     name: str
@@ -107,3 +119,4 @@ class Table:
 EVENTS = Table("events", Event, ("event_id",))
 FIGHTS = Table("fights", Fight, ("fight_id",))
 FIGHT_STATS = Table("fight_stats", FightStats, ("fight_id", "fighter_id", "round"))
+FIGHTERS = Table("fighters", Fighter, ("fighter_id",))
