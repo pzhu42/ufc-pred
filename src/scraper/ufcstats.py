@@ -1,155 +1,107 @@
 import argparse
-import hashlib
 import logging
-import re
-import time
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
-from urllib.parse import urljoin
 
-import pandas as pd
-import requests
-from bs4 import BeautifulSoup
-
-BASE_URL = "https://www.ufcstats.com"
-EVENTS_URL = f"{BASE_URL}/statistics/events/completed?page=all"
-OUTPUT_PATH = Path(__file__).resolve().parents[2] / "data" / "raw" / "fights.csv"
-USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
-)
+from .fetch import CACHE_DIR, MIN_DELAY, UFCStatsClient
+from .load import OUTPUT_DIR, CsvLoader, Loader
+from .models import EVENTS, FIGHT_STATS, FIGHTERS, FIGHTS, Event, EventListing, Fight, Fighter, FightStats
+from .parse import parse_event, parse_event_list, parse_fights
+from .parse_fight import merge_fight_detail, parse_fight_detail, parse_fight_stats
+from .parse_fighter import parse_fighter
+from .urls import EVENTS_URL
 
 log = logging.getLogger(__name__)
 
 
-class UFCStatsClient:
-    def __init__(self, delay: float = 1.0):
-        self.delay = delay
-        self.session = requests.Session()
-        self.session.headers["User-Agent"] = USER_AGENT
-
-    def get(self, url: str) -> BeautifulSoup:
-        resp = self._fetch(url)
-        if "Checking your browser" in resp.text:
-            self._solve_challenge(resp.text)
-            resp = self._fetch(url)
-        return BeautifulSoup(resp.text, "lxml")
-
-    def _fetch(self, url: str) -> requests.Response:
-        time.sleep(self.delay)
-        resp = self.session.get(url, timeout=30)
-        resp.raise_for_status()
-        return resp
-
-    def _solve_challenge(self, html: str) -> None:
-        nonce = re.search(r'nonce="([^"]+)"', html).group(1)
-        target = re.search(r'target="([^"]*)"', html).group(1)
-        n = 0
-        while not hashlib.sha256(f"{nonce}:{n}".encode()).hexdigest().startswith(target):
-            n += 1
-        resp = self.session.post(f"{BASE_URL}/__c", data={"nonce": nonce, "n": n}, timeout=30)
-        resp.raise_for_status()
-        log.info("Solved bot challenge (n=%d)", n)
+def get_completed_events(client: UFCStatsClient, limit: int | None = None) -> list[EventListing]:
+    """Return completed events (dated before today), newest first. The listing itself is never cached."""
+    today = date.today().isoformat()
+    listings = parse_event_list(client.get(EVENTS_URL, use_cache=False).html)
+    completed = [e for e in listings if e.event_date and e.event_date < today]
+    return completed[:limit] if limit else completed
 
 
-def _text(el) -> str:
-    return " ".join(el.get_text(" ", strip=True).split()) if el else ""
+def scrape_events(client: UFCStatsClient, limit: int | None = None) -> tuple[list[Event], list[Fight]]:
+    """Scrape events and their bouts from the event pages."""
+    listings = get_completed_events(client, limit)
+    log.info("Found %d completed events", len(listings))
 
-
-def _parse_date(raw: str) -> date:
-    return datetime.strptime(raw, "%B %d, %Y").date()
-
-
-def get_event_links(client: UFCStatsClient, limit: int | None = None) -> list[str]:
-    soup = client.get(EVENTS_URL)
-    today = date.today()
-    links = []
-    for row in soup.select("tr.b-statistics__table-row"):
-        link = row.select_one("a.b-link")
-        date_el = row.select_one("span.b-statistics__date")
-        if not link or not date_el or _parse_date(_text(date_el)) >= today:
-            continue
-        links.append(urljoin(BASE_URL, link["href"]))
-        if limit and len(links) >= limit:
-            break
-    return links
-
-
-def parse_event(soup: BeautifulSoup) -> dict:
-    info = {}
-    for item in soup.select("li.b-list__box-list-item"):
-        label = item.select_one("i.b-list__box-item-title")
-        key = _text(label).rstrip(":").lower()
-        label.extract()
-        info[key] = _text(item)
-    return {
-        "event_name": _text(soup.select_one("span.b-content__title-highlight")),
-        "event_date": _parse_date(info["date"]).isoformat(),
-        "location": info.get("location", ""),
-    }
-
-
-def parse_bout(row) -> dict | None:
-    cols = row.select("td")
-    if len(cols) < 10:
-        return None
-
-    fighters = [_text(p) for p in cols[1].select("p")]
-    flag = _text(cols[0]).lower()
-    if not flag or len(fighters) != 2:
-        return None
-
-    weight_class = cols[6].select_one("p")
-    return {
-        "fighter_1": fighters[0],
-        "fighter_2": fighters[1],
-        "winner": fighters[0] if flag == "win" else ("Draw" if flag == "draw" else "NC"),
-        "weight_class": next(weight_class.stripped_strings, "") if weight_class else "",
-        "method": _text(cols[7].select_one("p")),
-        "round": _text(cols[8]),
-        "time": _text(cols[9]),
-        "fight_url": urljoin(BASE_URL, row.get("data-href", "")),
-    }
-
-
-def scrape_event(client: UFCStatsClient, url: str) -> list[dict]:
-    soup = client.get(url)
-    event = parse_event(soup)
-    bouts = [parse_bout(row) for row in soup.select("tbody tr.b-fight-details__table-row")]
-    return [{**event, **bout} for bout in bouts if bout]
-
-
-def scrape(limit: int | None = None, delay: float = 1.0, output: Path = OUTPUT_PATH) -> pd.DataFrame:
-    client = UFCStatsClient(delay=delay)
-    links = get_event_links(client, limit)
-    log.info("Found %d completed events", len(links))
-
-    rows = []
-    for i, url in enumerate(links, 1):
+    events, fights = [], []
+    for i, listing in enumerate(listings, 1):
         try:
-            bouts = scrape_event(client, url)
+            page = client.get(listing.url)
+            event = parse_event(page.html, listing.event_id, page.fetched_at)
+            bouts = parse_fights(page.html, listing.event_id, page.fetched_at)
         except Exception:
-            log.exception("Failed to scrape %s", url)
+            log.exception("Failed to scrape %s", listing.url)
             continue
-        rows.extend(bouts)
-        log.info("[%d/%d] %s: %d bouts", i, len(links), bouts[0]["event_name"] if bouts else url, len(bouts))
+        events.append(event)
+        fights.extend(bouts)
+        log.info("[%d/%d] %s: %d bouts", i, len(listings), event.event_name, len(bouts))
+    return events, fights
 
-    df = pd.DataFrame(rows)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output, index=False)
-    log.info("Saved %d bouts to %s", len(df), output)
-    return df
+
+def scrape_fight_details(client: UFCStatsClient, fights: list[Fight]) -> tuple[list[Fight], list[FightStats]]:
+    """Enrich each fight from its fight-details page and collect its per-fighter stats."""
+    enriched, stats = [], []
+    for i, fight in enumerate(fights, 1):
+        try:
+            page = client.get(f"/fight-details/{fight.fight_id}")
+            detail = parse_fight_detail(page.html, fight.fight_id)
+            fight_stats = parse_fight_stats(page.html, fight.fight_id)
+        except Exception:
+            log.exception("Failed to scrape fight %s", fight.fight_id)
+            enriched.append(fight)
+            continue
+        enriched.append(merge_fight_detail(fight, detail) if detail else fight)
+        stats.extend(fight_stats)
+        if i % 25 == 0 or i == len(fights):
+            log.info("Fight details [%d/%d]", i, len(fights))
+    return enriched, stats
+
+
+def scrape_fighters(client: UFCStatsClient, fights: list[Fight]) -> list[Fighter]:
+    """Scrape static profile attributes for every fighter appearing in `fights`."""
+    fighter_ids = sorted({fid for f in fights for fid in (f.fighter_1_id, f.fighter_2_id)})
+    fighters = []
+    for i, fighter_id in enumerate(fighter_ids, 1):
+        try:
+            page = client.get(f"/fighter-details/{fighter_id}")
+            fighter = parse_fighter(page.html, fighter_id, page.fetched_at)
+        except Exception:
+            log.exception("Failed to scrape fighter %s", fighter_id)
+            continue
+        if fighter:
+            fighters.append(fighter)
+        if i % 25 == 0 or i == len(fighter_ids):
+            log.info("Fighters [%d/%d]", i, len(fighter_ids))
+    return fighters
+
+
+def run(client: UFCStatsClient, loader: Loader, limit: int | None = None) -> None:
+    """Scrape events, bouts, fight details and fighters, then upsert all four tables."""
+    events, fights = scrape_events(client, limit)
+    fights, stats = scrape_fight_details(client, fights)
+    fighters = scrape_fighters(client, fights)
+    loader.upsert(EVENTS, events)
+    loader.upsert(FIGHTS, fights)
+    loader.upsert(FIGHT_STATS, stats)
+    loader.upsert(FIGHTERS, fighters)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Scrape completed UFC bout results from ufcstats.com")
+    parser = argparse.ArgumentParser(description="Scrape completed UFC events, bouts, fight stats and fighters from ufcstats.com")
     parser.add_argument("--limit", type=int, default=None, help="only scrape the N most recent events")
-    parser.add_argument("--delay", type=float, default=1.0, help="seconds to wait between requests")
-    parser.add_argument("--output", type=Path, default=OUTPUT_PATH)
+    parser.add_argument("--delay", type=float, default=MIN_DELAY, help="seconds between requests (min 1.0)")
+    parser.add_argument("--refresh", action="store_true", help="ignore the HTML cache and refetch every page")
+    parser.add_argument("--out-dir", type=Path, default=OUTPUT_DIR)
+    parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
     args = parser.parse_args()
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    scrape(limit=args.limit, delay=args.delay, output=args.output)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    client = UFCStatsClient(delay=args.delay, cache_dir=args.cache_dir, refresh=args.refresh)
+    run(client, CsvLoader(args.out_dir), args.limit)
 
 
 if __name__ == "__main__":

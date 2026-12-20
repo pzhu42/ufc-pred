@@ -3,8 +3,7 @@ venv/
 .venv/
 env/
 
-# IDE & AI rules
-.cursor/
+# IDE
 .vscode/
 .idea/
 
@@ -17,6 +16,7 @@ __pycache__/
 data/raw/*.csv
 data/raw/*.db
 data/processed/*.csv
+data/cache/
 *.pkl
 *.joblib
 
