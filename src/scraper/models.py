@@ -47,6 +47,52 @@ class Fight:
     scraped_at: str
 
 
+@dataclass(frozen=True, kw_only=True)
+class FightDetail:
+    """Fields only available on a fight-details page, in the page's corner order."""
+
+    fight_id: str
+    fighter_1_id: str
+    fighter_2_id: str
+    result: Result | None
+    method_detail: str | None
+    round: int | None
+    time_seconds: int | None
+    total_fight_seconds: int | None
+    time_format: str | None
+    scheduled_rounds: int | None
+    referee: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class FightStats:
+    fight_id: str
+    fighter_id: str
+    round: int
+    kd: int | None = None
+    sig_str_landed: int | None = None
+    sig_str_attempted: int | None = None
+    total_str_landed: int | None = None
+    total_str_attempted: int | None = None
+    td_landed: int | None = None
+    td_attempted: int | None = None
+    sub_att: int | None = None
+    reversals: int | None = None
+    ctrl_seconds: int | None = None
+    head_landed: int | None = None
+    head_attempted: int | None = None
+    body_landed: int | None = None
+    body_attempted: int | None = None
+    leg_landed: int | None = None
+    leg_attempted: int | None = None
+    distance_landed: int | None = None
+    distance_attempted: int | None = None
+    clinch_landed: int | None = None
+    clinch_attempted: int | None = None
+    ground_landed: int | None = None
+    ground_attempted: int | None = None
+
+
 @dataclass(frozen=True)
 class Table:
     name: str
@@ -60,3 +106,4 @@ class Table:
 
 EVENTS = Table("events", Event, ("event_id",))
 FIGHTS = Table("fights", Fight, ("fight_id",))
+FIGHT_STATS = Table("fight_stats", FightStats, ("fight_id", "fighter_id", "round"))

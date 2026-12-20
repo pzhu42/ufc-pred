@@ -3,8 +3,9 @@ from dataclasses import replace
 import pytest
 
 from src.scraper.load import CsvLoader
-from src.scraper.models import EVENTS, FIGHTS
+from src.scraper.models import EVENTS, FIGHT_STATS, FIGHTS
 from src.scraper.parse import parse_event, parse_fights
+from src.scraper.parse_fight import parse_fight_stats
 
 SCRAPED_AT = "2026-12-17T08:00:00+00:00"
 
@@ -59,6 +60,16 @@ def test_serializes_nulls_and_bools(tmp_path, parsed):
     assert values["referee"] == ""
     assert values["title_fight"] == "True"
     assert values["round"] == "1"
+
+
+def test_fight_stats_composite_key_is_idempotent(tmp_path, fixture_html):
+    stats = parse_fight_stats(fixture_html("fight_ufc_259_dq.html"), "15c9cb5f9320c555")
+    loader = CsvLoader(tmp_path)
+    loader.upsert(FIGHT_STATS, stats)
+    first = loader.path(FIGHT_STATS).read_text()
+    loader.upsert(FIGHT_STATS, stats[:3])
+    assert loader.path(FIGHT_STATS).read_text() == first
+    assert len(first.strip().splitlines()) == 1 + len(stats)
 
 
 def test_rejects_file_with_old_schema(tmp_path, parsed):
