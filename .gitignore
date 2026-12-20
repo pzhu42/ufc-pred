@@ -3,8 +3,7 @@ venv/
 .venv/
 env/
 
-# IDE & AI rules
-.cursor/
+# IDE
 .vscode/
 .idea/
 
