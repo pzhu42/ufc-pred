@@ -2,6 +2,7 @@ import pytest
 import requests
 
 from src.scraper.fetch import UFCStatsClient
+from src.scraper.parse import is_event_complete
 from src.scraper.urls import canonical_url
 
 
@@ -80,6 +81,37 @@ def test_use_cache_false_does_not_store(tmp_path):
     client.get("/statistics/events/completed", use_cache=False)
     assert client.get("/statistics/events/completed").html == "b"
     assert len(session.calls) == 2
+
+
+def test_incomplete_event_is_refetched_then_cached_once_complete(tmp_path, fixture_html, partial_event_html):
+    complete = fixture_html("event_ufc_335.html")
+    client, session = make_client(tmp_path, [FakeResponse(partial_event_html), FakeResponse(complete)])
+
+    first = client.get("/event-details/fa2fca260beeb9c0", is_final=is_event_complete)
+    assert first.html == partial_event_html
+    assert not list(tmp_path.iterdir())
+
+    second = client.get("/event-details/fa2fca260beeb9c0", is_final=is_event_complete)
+    assert second.html == complete
+    assert len(session.calls) == 2
+
+    third = client.get("/event-details/fa2fca260beeb9c0", is_final=is_event_complete)
+    assert third == second
+    assert len(session.calls) == 2
+
+
+def test_partial_page_already_in_cache_is_replaced(tmp_path, fixture_html, partial_event_html):
+    stale, _ = make_client(tmp_path, [FakeResponse(partial_event_html)])
+    stale.get("/event-details/fa2fca260beeb9c0")
+
+    complete = fixture_html("event_ufc_335.html")
+    client, session = make_client(tmp_path, [FakeResponse(complete)])
+    assert client.get("/event-details/fa2fca260beeb9c0", is_final=is_event_complete).html == complete
+    assert len(session.calls) == 1
+
+    offline, offline_session = make_client(tmp_path, [])
+    assert offline.get("/event-details/fa2fca260beeb9c0", is_final=is_event_complete).html == complete
+    assert offline_session.calls == []
 
 
 def test_retries_on_server_error_and_connection_error(tmp_path):

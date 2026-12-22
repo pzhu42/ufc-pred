@@ -151,6 +151,12 @@ def parse_event(html: str, event_id: str, scraped_at: str) -> Event:
     )
 
 
+def is_event_complete(html: str) -> bool:
+    """True only if the event page lists at least one bout and every bout has a result flag."""
+    rows = _soup(html).select("tbody tr.b-fight-details__table-row")
+    return bool(rows) and all(row.select_one("i.b-flag__text") for row in rows)
+
+
 def parse_fights(html: str, event_id: str, scraped_at: str) -> list[Fight]:
     """Parse every bout on an event-details page in card order (bout_order 1 = main event)."""
     rows = _soup(html).select("tbody tr.b-fight-details__table-row")

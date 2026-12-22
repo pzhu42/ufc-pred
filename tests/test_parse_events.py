@@ -5,6 +5,7 @@ import pytest
 from src.scraper.parse import (
     WeightClass,
     extract_id,
+    is_event_complete,
     normalize_method,
     normalize_weight_class,
     parse_date,
@@ -178,6 +179,14 @@ def test_parse_fights_early_ufc(fixture_html):
 def test_parse_fights_preserves_page_order(fixture_html):
     fight = fights_by_order(fixture_html("event_ufc_5.html"))[1]
     assert (fight.fighter_1_id, fight.fighter_2_id) == ("c670aa48827d6be6", "9fd1f08dd4aec14a")
+
+
+def test_is_event_complete(fixture_html, partial_event_html):
+    assert is_event_complete(fixture_html("event_ufc_335.html"))
+    assert is_event_complete(fixture_html("event_ufc_5.html"))
+    assert not is_event_complete(partial_event_html)
+    assert len(parse_fights(partial_event_html, "evt", SCRAPED_AT)) == 12
+    assert not is_event_complete("<html><table><tbody></tbody></table></html>")
 
 
 def test_parse_fights_skips_bouts_without_result():
