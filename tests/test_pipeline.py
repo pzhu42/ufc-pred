@@ -1,9 +1,11 @@
 import logging
+from datetime import date
+
 import pytest
 
 from src.scraper.fetch import Page
 from src.scraper.parse import parse_fights
-from src.scraper.ufcstats import scrape_fight_details
+from src.scraper.ufcstats import get_completed_events, scrape_fight_details
 from src.scraper.urls import BASE_URL
 
 UFC_259 = "6e2b1d631832921d"
@@ -75,3 +77,28 @@ def test_only_unmerged_fights_are_dropped(fixture_html, dq_fight):
     fights, stats = scrape_fight_details(client, [other, dq_fight])
     assert [f.fight_id for f in fights] == [DQ_FIGHT]
     assert {s.fight_id for s in stats} == {DQ_FIGHT}
+
+
+@pytest.mark.parametrize(
+    ("today", "included"),
+    [(date(2026, 12, 13), False), (date(2026, 12, 14), True), (date(2026, 12, 15), True)],
+)
+def test_completed_cutoff_is_two_days_before_today(fixture_html, today, included):
+    client = FakeClient({"/statistics/events/completed?page=all": fixture_html("events_completed.html")})
+    events = get_completed_events(client, today=today)
+    assert ("2026-12-12" in [e.event_date for e in events]) is included
+    assert "2026-12-05" in [e.event_date for e in events]
+
+
+def test_completed_cutoff_defaults_to_utc_date(fixture_html, monkeypatch):
+    class FrozenDatetime:
+        @staticmethod
+        def now(tz=None):
+            from datetime import datetime, timezone
+
+            assert tz is timezone.utc
+            return datetime(2026, 12, 13, 23, 0, tzinfo=timezone.utc)
+
+    monkeypatch.setattr("src.scraper.ufcstats.datetime", FrozenDatetime)
+    client = FakeClient({"/statistics/events/completed?page=all": fixture_html("events_completed.html")})
+    assert [e.event_date for e in get_completed_events(client)][0] == "2026-12-05"

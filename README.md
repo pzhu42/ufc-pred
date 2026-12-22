@@ -21,6 +21,10 @@ python -m src.scraper.ufcstats             # full history
 
 Pages are cached in `data/cache/html/`, so re-runs only fetch what's new. Writes are upserts keyed on IDs, so running twice produces identical output.
 
+- An event only counts as completed once its date is at least 2 days before today's UTC date, so a card still running in US time is never scraped early.
+- Incomplete pages are never cached: an event page with a bout that has no result yet, or a fight page with no fighter details. A partial copy already in the cache is refetched.
+- A fight is only saved once it has been merged with its fight-details page, because the event page always lists the winner first. If that page fails to load, is empty, or lists different fighters, the fight and its stats are skipped (with a warning) and picked up on a later run.
+
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--limit` | all | Only scrape the N most recent events |

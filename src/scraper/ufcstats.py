@@ -1,24 +1,33 @@
 import argparse
 import logging
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .fetch import CACHE_DIR, MIN_DELAY, UFCStatsClient
 from .load import OUTPUT_DIR, CsvLoader, Loader
 from .models import EVENTS, FIGHT_STATS, FIGHTERS, FIGHTS, Event, EventListing, Fight, Fighter, FightStats
-from .parse import parse_event, parse_event_list, parse_fights
+from .parse import is_event_complete, parse_event, parse_event_list, parse_fights
 from .parse_fight import has_fight_details, merge_fight_detail, parse_fight_detail, parse_fight_stats
 from .parse_fighter import parse_fighter
 from .urls import EVENTS_URL
 
+COMPLETED_EVENT_LAG_DAYS = 2
+
 log = logging.getLogger(__name__)
 
 
-def get_completed_events(client: UFCStatsClient, limit: int | None = None) -> list[EventListing]:
-    """Return completed events (dated before today), newest first. The listing itself is never cached."""
-    today = date.today().isoformat()
+def get_completed_events(
+    client: UFCStatsClient, limit: int | None = None, today: date | None = None
+) -> list[EventListing]:
+    """Return completed events, newest first. The listing itself is never cached.
+
+    An event counts as completed once its date is at least COMPLETED_EVENT_LAG_DAYS before today's UTC date,
+    so events still running in US time zones are never picked up early.
+    """
+    today = today or datetime.now(timezone.utc).date()
+    cutoff = (today - timedelta(days=COMPLETED_EVENT_LAG_DAYS)).isoformat()
     listings = parse_event_list(client.get(EVENTS_URL, use_cache=False).html)
-    completed = [e for e in listings if e.event_date and e.event_date < today]
+    completed = [e for e in listings if e.event_date and e.event_date <= cutoff]
     return completed[:limit] if limit else completed
 
 
@@ -30,7 +39,7 @@ def scrape_events(client: UFCStatsClient, limit: int | None = None) -> tuple[lis
     events, fights = [], []
     for i, listing in enumerate(listings, 1):
         try:
-            page = client.get(listing.url)
+            page = client.get(listing.url, is_final=is_event_complete)
             event = parse_event(page.html, listing.event_id, page.fetched_at)
             bouts = parse_fights(page.html, listing.event_id, page.fetched_at)
         except Exception:
