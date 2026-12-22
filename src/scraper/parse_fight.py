@@ -84,6 +84,11 @@ def _details_text(content: Tag) -> str | None:
     return None
 
 
+def has_fight_details(html: str) -> bool:
+    """True if the page contains the fighter header blocks of a fight-details page."""
+    return _soup(html).select_one("div.b-fight-details__person") is not None
+
+
 def parse_fight_detail(html: str, fight_id: str) -> FightDetail | None:
     """Parse the header of a fight-details page: corner order, result, timing, referee and finish detail."""
     soup = _soup(html)
@@ -120,11 +125,14 @@ def parse_fight_detail(html: str, fight_id: str) -> FightDetail | None:
     )
 
 
-def merge_fight_detail(fight: Fight, detail: FightDetail) -> Fight:
-    """Overlay fight-page data onto an event-page Fight, switching to the fight page's corner order."""
+def merge_fight_detail(fight: Fight, detail: FightDetail) -> Fight | None:
+    """Overlay fight-page data onto an event-page Fight, switching to the fight page's corner order.
+
+    Returns None if the pages disagree on the fighters, since the event page's winner-first order can't be trusted alone.
+    """
     if {fight.fighter_1_id, fight.fighter_2_id} != {detail.fighter_1_id, detail.fighter_2_id}:
-        log.warning("Fighter mismatch between event and fight page for %s, keeping event data", fight.fight_id)
-        return fight
+        log.warning("Fighter mismatch between event and fight page for %s", fight.fight_id)
+        return None
 
     return replace(
         fight,
