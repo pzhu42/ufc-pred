@@ -7,6 +7,7 @@ import pytest
 from src.scraper.models import FightStats
 from src.scraper.parse import parse_fights
 from src.scraper.parse_fight import (
+    has_fight_details,
     merge_fight_detail,
     parse_fight_detail,
     parse_fight_stats,
@@ -121,12 +122,19 @@ def test_merge_switches_to_corner_order(fixture_html):
     assert (merged.scheduled_rounds, merged.total_fight_seconds, merged.referee) == (5, 1169, "Mark Smith")
 
 
-def test_merge_keeps_event_data_on_fighter_mismatch(fixture_html, caplog):
+def test_merge_returns_none_on_fighter_mismatch(fixture_html, caplog):
     fight = parse_fights(fixture_html("event_ufc_335.html"), "evt", "t")[0]
     detail = parse_fight_detail(fixture_html("fight_ufc_259_dq.html"), fight.fight_id)
     with caplog.at_level(logging.WARNING):
-        assert merge_fight_detail(fight, detail) == fight
+        assert merge_fight_detail(fight, detail) is None
     assert "Fighter mismatch" in caplog.text
+
+
+def test_has_fight_details(fixture_html):
+    assert has_fight_details(fixture_html("fight_ufc_259_dq.html"))
+    assert has_fight_details(fixture_html("fight_ufc_4_no_stats.html"))
+    assert not has_fight_details("<html><body>Not found</body></html>")
+    assert not has_fight_details(fixture_html("event_ufc_259.html"))
 
 
 def test_stats_totals_and_rounds(fixture_html):

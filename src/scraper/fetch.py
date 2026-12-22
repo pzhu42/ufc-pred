@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,11 +50,16 @@ class UFCStatsClient:
         self.session.headers["User-Agent"] = USER_AGENT
         self._last_request = 0.0
 
-    def get(self, url: str, use_cache: bool = True) -> Page:
-        """Return the page for `url`, served from cache unless `use_cache` is off or the client was built with refresh."""
+    def get(self, url: str, use_cache: bool = True, is_final: Callable[[str], bool] | None = None) -> Page:
+        """Return the page for `url`, served from cache unless `use_cache` is off or the client was built with refresh.
+
+        If `is_final` returns False for a page's HTML, the page is never served from or written to the cache.
+        """
         url = canonical_url(url)
         if use_cache and not self.refresh and (page := self._read_cache(url)):
-            return page
+            if is_final is None or is_final(page.html):
+                return page
+            log.info("Cached copy of %s is incomplete, refetching", url)
 
         html = self._request("GET", url).text
         if "Checking your browser" in html:
@@ -63,8 +69,10 @@ class UFCStatsClient:
                 raise RuntimeError(f"Bot challenge not cleared for {url}")
 
         page = Page(url=url, html=html, fetched_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-        if use_cache:
+        if use_cache and (is_final is None or is_final(html)):
             self._write_cache(page)
+        elif use_cache:
+            log.info("Not caching incomplete page %s", url)
         return page
 
     def _request(self, method: str, url: str, **kwargs) -> requests.Response:
