@@ -6,8 +6,10 @@ from pathlib import Path
 
 from .fetch import CACHE_DIR, MIN_DELAY, UFCStatsClient
 from .load import OUTPUT_DIR, CsvLoader
-from .ufcstats import backfill
+from .ufcstats import EmptyListingError, backfill
 from .validate import load_tables, report, validate
+
+log = logging.getLogger("src.scraper")
 
 
 def _iso_date(raw: str) -> str:
@@ -41,12 +43,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    complete = True
     if args.command == "backfill":
         client = UFCStatsClient(delay=args.delay, cache_dir=args.cache_dir, refresh=args.refresh)
-        backfill(client, CsvLoader(args.out_dir), since=args.since, limit=args.limit, batch_size=args.batch_size)
+        try:
+            summary = backfill(
+                client, CsvLoader(args.out_dir), since=args.since, limit=args.limit, batch_size=args.batch_size
+            )
+            complete = not summary.has_skips
+        except EmptyListingError as e:
+            log.error("%s", e)
+            complete = False
 
     tables = load_tables(args.out_dir)
-    return 0 if report(validate(tables), tables) else 1
+    valid = report(validate(tables), tables)
+    return 0 if complete and valid else 1
 
 
 if __name__ == "__main__":

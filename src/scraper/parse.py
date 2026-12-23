@@ -151,6 +151,10 @@ def parse_event(html: str, event_id: str, scraped_at: str) -> Event:
     )
 
 
+def count_bout_rows(html: str) -> int:
+    return len(_soup(html).select("tbody tr.b-fight-details__table-row"))
+
+
 def is_event_complete(html: str) -> bool:
     """True only if the event page lists at least one bout and every bout has a result flag."""
     rows = _soup(html).select("tbody tr.b-fight-details__table-row")
