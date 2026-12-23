@@ -78,10 +78,49 @@ All joins use the stable hex IDs from UFCStats URLs. Names are for display only.
 - **Fighter order is not random.** UFCStats lists the winner first on event pages, and also on fight pages for older bouts (every 1993–2002 fight checked). `fighter_1` therefore wins almost every early fight. Models must not learn from position, so randomise or mirror the fighter order when building features.
 - Train/test splits must be temporal, by `event_date`.
 
+## Feature table
+
+```bash
+python -m src.ml.features                     # writes data/processed/features.csv
+python -m src.ml.features --start 2010-01-01  # only output fights from 2010 onwards
+```
+
+One row per fight, sorted by `event_date` then `fight_id`. Each fighter's features use only their fights on dates strictly before this fight's date. Same-day fights never count towards each other, because early events were one-night tournaments. The fight's own result, method, finish time and stats are never used. `bout_order` and `scraped_at` are also left out.
+
+**Which fights.** Histories and Elo are built from every fight. Rows are only output for fights from `--start` (default `2001-01-01`) that have a winner and weren't DQs. Draws, no contests, DQs and fights with no result still count in fighters' histories.
+
+**Sides and target.** Fighters are assigned to sides A and B by `sha256(fight_id:fighter_id)`, so the assignment doesn't depend on the result or on UFCStats' fighter order. Swapping the corners gives an identical row. The target is `a_win` (1 or 0). Across the table, side A wins about 49% of the time.
+
+**Columns.** The fight columns are `fight_id`, `event_id`, `event_date`, `a_fighter_id`, `b_fighter_id`, `weight_class`, `gender`, `title_fight`, `catchweight` and `scheduled_rounds`. Every fighter feature appears as `a_<name>` and `b_<name>`. Each numeric feature also gets a `diff_<name>` column, which is A minus B. History features have a `ufc_` prefix, since fights from other organisations will be added as separate features later.
+
+| Feature | Notes |
+| --- | --- |
+| `ufc_debut` | No prior UFC fights |
+| `ufc_fights`, `ufc_wins`, `ufc_losses`, `ufc_draws`, `ufc_no_contests` | Prior fight counts. DQs count as wins and losses. Fights with no result only count towards `ufc_fights` |
+| `ufc_win_rate` | Wins / (wins + losses) |
+| `ufc_win_streak` | Consecutive wins going back from the latest fight. A loss or draw ends it, and no contests are skipped |
+| `ufc_finish_rate` | Share of wins by KO/TKO or submission |
+| `ufc_days_since_last_fight` | |
+| `ufc_sig_str_landed_pm`, `ufc_sig_str_absorbed_pm` | Significant strikes landed / absorbed per minute |
+| `ufc_sig_str_acc`, `ufc_sig_str_def` | Share of own significant strikes landed / share of opponents' significant strikes avoided |
+| `ufc_td_landed_p15`, `ufc_td_acc`, `ufc_td_def` | Takedowns landed per 15 minutes, takedown accuracy and defence |
+| `ufc_sub_att_p15`, `ufc_kd_p15` | Submission attempts and knockdowns per 15 minutes |
+| `ufc_ctrl_share` | Own control time / fight time |
+| `..._l3` | The same rates over only the last 3 fights |
+| `ufc_elo` | Elo before the fight: start 1500, K=32, a draw scores 0.5, no contests are skipped. All fights on a date are rated from the ratings before that date, then updated together |
+| `age` | Years on the fight date |
+| `height_cm`, `reach_cm`, `stance` | From the fighter profile |
+
+**Missing data.** Rates are the sum of the stats divided by the sum of the minutes (or attempts), using the round-0 totals. A fight with a null value is left out of both the top and bottom of that rate only. Debutants and fighters with no usable stats get null rates, not 0. Nothing is imputed. About 15% of each side's rates are null, almost all of them debuts. Takedown accuracy and defence are null more often, because they're undefined when no takedowns were attempted.
+
+**Known limitation.** Overturned results are stored as their final result, usually a no contest. A fighter's history can therefore reflect a ruling that was made after a later fight had already taken place. UFCStats doesn't give the date of the ruling, so this can't be corrected. It affects only a small number of fights.
+
+**Data checks.** Each run logs any fights from 2015 onwards that have no `fight_stats` rows (none currently). It also logs catchweight fights marked male where either fighter has a fight marked female. These are corrected to female in the feature table only (currently 10, all women's bouts).
+
 ## Tests
 
 ```bash
 pytest
 ```
 
-All tests run against saved pages in `tests/fixtures/` and never hit the network.
+Scraper tests run against saved pages in `tests/fixtures/` and never hit the network. Feature tests use small hand-built tables with hand-calculated values. They check that a fight's own result and stats, later fights, same-day fights and corner order never change a row.
