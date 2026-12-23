@@ -6,7 +6,7 @@ from .load import Loader
 from .models import EVENTS, FIGHT_STATS, FIGHTERS, FIGHTS, Event, EventListing, Fight, Fighter, FightStats
 from .parse import is_event_complete, parse_event, parse_event_list, parse_fights
 from .parse_fight import has_fight_details, merge_fight_detail, parse_fight_detail, parse_fight_stats
-from .parse_fighter import parse_fighter
+from .parse_fighter import has_fighter_profile, parse_fighter
 from .urls import EVENTS_URL
 
 COMPLETED_EVENT_LAG_DAYS = 2
@@ -78,7 +78,7 @@ def scrape_fighters(client: UFCStatsClient, fighter_ids: list[str]) -> list[Figh
     fighters = []
     for i, fighter_id in enumerate(fighter_ids, 1):
         try:
-            page = client.get(f"/fighter-details/{fighter_id}")
+            page = client.get(f"/fighter-details/{fighter_id}", is_final=has_fighter_profile)
             fighter = parse_fighter(page.html, fighter_id, page.fetched_at)
         except Exception:
             log.exception("Failed to scrape fighter %s", fighter_id)
