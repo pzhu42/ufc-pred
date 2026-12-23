@@ -49,6 +49,10 @@ def parse_dob(raw: str) -> str | None:
         return None
 
 
+def has_fighter_profile(html: str) -> bool:
+    return bool(_text(_soup(html).select_one("span.b-content__title-highlight")))
+
+
 def parse_fighter(html: str, fighter_id: str, scraped_at: str) -> Fighter | None:
     """Parse static attributes from a fighter profile. Career record and averages are deliberately ignored."""
     soup = _soup(html)

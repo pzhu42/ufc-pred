@@ -54,6 +54,11 @@ def check_two_fighters(fights: pd.DataFrame) -> list[Issue]:
     return _issue("two_fighters", "error", bad, "fight_id", "fights without two distinct fighters")
 
 
+def check_events(events: pd.DataFrame) -> list[Issue]:
+    bad = events[events.event_name.isna() | events.event_date.isna()]
+    return _issue("events", "error", bad, "event_id", "events with a missing event_name or event_date")
+
+
 def check_primary_keys(tables: dict[str, pd.DataFrame]) -> list[Issue]:
     issues = []
     for table in TABLES:
@@ -157,6 +162,7 @@ def validate(tables: dict[str, pd.DataFrame]) -> list[Issue]:
     """Run every data quality check and return the issues found."""
     fights, stats = tables[FIGHTS.name], tables[FIGHT_STATS.name]
     return [
+        *check_events(tables[EVENTS.name]),
         *check_two_fighters(fights),
         *check_primary_keys(tables),
         *check_references(tables),

@@ -3,6 +3,7 @@ import requests
 
 from src.scraper.fetch import UFCStatsClient
 from src.scraper.parse import is_event_complete
+from src.scraper.parse_fighter import has_fighter_profile
 from src.scraper.urls import canonical_url
 
 
@@ -142,3 +143,28 @@ def test_solves_bot_challenge_and_does_not_cache_it(tmp_path):
     assert client.get("/event-details/abc").html == "real page"
     assert [m for m, _ in session.calls] == ["GET", "POST", "GET"]
     assert session.calls[1][1] == "https://www.ufcstats.com/__c"
+
+
+def test_bad_fighter_page_is_not_cached(tmp_path, fixture_html):
+    profile = fixture_html("fighter_adesanya.html")
+    client, session = make_client(tmp_path, [FakeResponse("<html></html>"), FakeResponse(profile)])
+
+    assert client.get("/fighter-details/1338e2c7480bdf9e", is_final=has_fighter_profile).html == "<html></html>"
+    assert not list(tmp_path.iterdir())
+    assert client.get("/fighter-details/1338e2c7480bdf9e", is_final=has_fighter_profile).html == profile
+    assert client.get("/fighter-details/1338e2c7480bdf9e", is_final=has_fighter_profile).html == profile
+    assert len(session.calls) == 2
+
+
+def test_bad_fighter_page_already_in_cache_is_refetched(tmp_path, fixture_html):
+    stale, _ = make_client(tmp_path, [FakeResponse("<html></html>")])
+    stale.get("/fighter-details/1338e2c7480bdf9e")
+
+    profile = fixture_html("fighter_adesanya.html")
+    client, session = make_client(tmp_path, [FakeResponse(profile)])
+    assert client.get("/fighter-details/1338e2c7480bdf9e", is_final=has_fighter_profile).html == profile
+    assert len(session.calls) == 1
+
+    offline, offline_session = make_client(tmp_path, [])
+    assert offline.get("/fighter-details/1338e2c7480bdf9e", is_final=has_fighter_profile).html == profile
+    assert offline_session.calls == []

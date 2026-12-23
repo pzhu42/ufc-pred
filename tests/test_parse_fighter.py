@@ -4,7 +4,7 @@ from dataclasses import fields
 import pytest
 
 from src.scraper.models import Fighter
-from src.scraper.parse_fighter import parse_dob, parse_fighter, parse_height_cm, parse_reach_cm
+from src.scraper.parse_fighter import has_fighter_profile, parse_dob, parse_fighter, parse_height_cm, parse_reach_cm
 
 SCRAPED_AT = "2026-12-21T00:00:00+00:00"
 
@@ -81,3 +81,9 @@ def test_parse_fighter_ignores_career_snapshot(fixture_html):
 def test_parse_fighter_without_name_returns_none(caplog):
     with caplog.at_level(logging.WARNING):
         assert parse_fighter("<html></html>", "abc", SCRAPED_AT) is None
+
+
+def test_has_fighter_profile(fixture_html):
+    assert has_fighter_profile(fixture_html("fighter_adesanya.html"))
+    assert not has_fighter_profile("<html></html>")
+    assert not has_fighter_profile('<span class="b-content__title-highlight">  </span>')
