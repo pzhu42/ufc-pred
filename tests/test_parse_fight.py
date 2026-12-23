@@ -80,6 +80,7 @@ def test_detail_decision_ignores_scorecards(fixture_html):
         ("fight_ufc_259_dq.html", "fighter_2", "Illegal Knee to Grounded Opponent", 1169),
         ("fight_troops_3_overturned.html", "no_contest", "Failed Drug Test by Medeiros", 167),
         ("fight_ufc_335_cnc.html", "no_contest", "Low Blows by Hooper", 388),
+        ("fight_ufc_atlanta_overturned_draw.html", "draw", "Technical Decision after Headbutt by Abdul-Malik", 636),
         ("fight_ufc_334_draw.html", "draw", None, 900),
         ("fight_ufc_334_women_title.html", "fighter_1", "Rear Naked Choke", 989),
         ("fight_ufc_334_catchweight.html", "fighter_2", "Punch to Head At Distance", 200),
