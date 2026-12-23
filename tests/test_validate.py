@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 
 import pandas as pd
 import pytest
@@ -128,6 +129,13 @@ def test_detects_result_inconsistent_with_method(tables):
 def test_overturned_to_draw_is_valid(tables):
     tables["fights"].loc[0, ["method", "result"]] = ["Overturned", "draw"]
     assert not [i for i in validate(tables) if i.check == "result_method" and i.severity == "error"]
+
+
+@pytest.mark.parametrize("blank", [{"event_name": ""}, {"event_date": None}])
+def test_detects_event_missing_name_or_date(data_dir, fixture_html, blank):
+    event = parse_event(fixture_html("event_ufc_5.html"), UFC_5, SCRAPED_AT)
+    CsvLoader(data_dir).upsert(EVENTS, [replace(event, **blank)])
+    assert "events" in checks(validate(load_tables(data_dir)))
 
 
 def test_report_fails_on_errors(tables):
