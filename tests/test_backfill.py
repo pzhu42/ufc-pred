@@ -5,6 +5,7 @@ import pytest
 from src.scraper.fetch import Page
 from src.scraper.load import CsvLoader
 from src.scraper.models import EVENTS, FIGHTERS, FIGHTS
+from src.scraper.__main__ import main
 from src.scraper.ufcstats import backfill, get_completed_events
 from src.scraper.urls import canonical_url
 
@@ -43,6 +44,10 @@ def test_get_completed_events_filters_by_since_and_limit(client):
     assert len(get_completed_events(client, since="2026-11-14", limit=2)) == 2
 
 
+def test_limit_zero_means_no_events():
+    assert get_completed_events(FixtureClient(), limit=0) == []
+
+
 def test_backfill_runs_events_then_details_then_fighters(tmp_path, client):
     loader = CsvLoader(tmp_path)
     backfill(client, loader, limit=1)
@@ -79,3 +84,12 @@ def test_backfill_scrapes_fighters_from_all_stored_fights(tmp_path, client):
     backfill(client, loader, limit=1)
     fighter_ids = {row["fighter_id"] for row in loader.read(FIGHTERS)}
     assert "1338e2c7480bdf9e" in fighter_ids
+
+
+@pytest.mark.parametrize("flag", ["--limit", "--batch-size"])
+@pytest.mark.parametrize("value", ["0", "-1"])
+def test_cli_rejects_non_positive_counts(tmp_path, capsys, flag, value):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--out-dir", str(tmp_path), "backfill", flag, value])
+    assert exit_info.value.code == 2
+    assert f"argument {flag}: must be at least 1, got {value}" in capsys.readouterr().err

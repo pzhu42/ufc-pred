@@ -26,7 +26,7 @@ def get_completed_events(
     cutoff = (today - timedelta(days=COMPLETED_EVENT_LAG_DAYS)).isoformat()
     listings = parse_event_list(client.get(EVENTS_URL, use_cache=False).html)
     completed = [e for e in listings if e.event_date and e.event_date <= cutoff and (not since or e.event_date >= since)]
-    return completed[:limit] if limit else completed
+    return completed[:limit] if limit is not None else completed
 
 
 def scrape_events(client: UFCStatsClient, listings: list[EventListing]) -> tuple[list[Event], list[Fight]]:
