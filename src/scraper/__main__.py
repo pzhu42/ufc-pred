@@ -1,0 +1,43 @@
+import argparse
+import logging
+import sys
+from datetime import date
+from pathlib import Path
+
+from .fetch import CACHE_DIR, MIN_DELAY, UFCStatsClient
+from .load import OUTPUT_DIR, CsvLoader
+from .ufcstats import backfill
+from .validate import load_tables, report, validate
+
+
+def _iso_date(raw: str) -> str:
+    return date.fromisoformat(raw).isoformat()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="python -m src.scraper", description="UFCStats scraping pipeline")
+    parser.add_argument("--out-dir", type=Path, default=OUTPUT_DIR, help="directory for table CSVs")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    run = commands.add_parser("backfill", help="scrape events, fight details and fighters, then validate")
+    run.add_argument("--since", type=_iso_date, default=None, help="only events on or after this date (YYYY-MM-DD)")
+    run.add_argument("--limit", type=int, default=None, help="only the N most recent matching events")
+    run.add_argument("--batch-size", type=int, default=10, help="events per upsert batch")
+    run.add_argument("--delay", type=float, default=MIN_DELAY, help="seconds between requests (min 1.0)")
+    run.add_argument("--refresh", action="store_true", help="ignore the HTML cache and refetch every page")
+    run.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
+
+    commands.add_parser("validate", help="run data quality checks on the stored tables")
+    args = parser.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if args.command == "backfill":
+        client = UFCStatsClient(delay=args.delay, cache_dir=args.cache_dir, refresh=args.refresh)
+        backfill(client, CsvLoader(args.out_dir), since=args.since, limit=args.limit, batch_size=args.batch_size)
+
+    tables = load_tables(args.out_dir)
+    return 0 if report(validate(tables), tables) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -17,6 +17,10 @@ class Loader(Protocol):
         """Insert or replace `rows` keyed on the table's primary key. Returns the number of rows written."""
         ...
 
+    def read(self, table: Table) -> list[dict[str, str]]:
+        """Return every stored row of `table` as strings."""
+        ...
+
 
 def _serialize(value: Any) -> str:
     return "" if value is None else str(value)
@@ -48,6 +52,9 @@ class CsvLoader:
 
         log.info("Upserted %d rows into %s (%d total)", len(incoming), path, len(existing))
         return len(incoming)
+
+    def read(self, table: Table) -> list[dict[str, str]]:
+        return list(self._read(table).values())
 
     def _read(self, table: Table) -> dict[tuple[str, ...], dict[str, str]]:
         path = self.path(table)

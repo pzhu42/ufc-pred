@@ -80,7 +80,8 @@ def _details_text(content: Tag) -> str | None:
     for paragraph in content.select("p.b-fight-details__text"):
         label = paragraph.select_one("i.b-fight-details__label")
         if label and _text(label) == "Details:":
-            return _text(paragraph).removeprefix("Details:").strip() or None
+            text = " ".join(paragraph.find_all(string=True, recursive=False))
+            return " ".join(text.split()) or None
     return None
 
 
