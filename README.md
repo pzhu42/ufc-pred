@@ -117,6 +117,43 @@ One row per fight, sorted by `event_date` then `fight_id`. Each fighter's featur
 
 **Data checks.** Each run logs any fights from 2015 onwards that have no `fight_stats` rows (none currently). It also logs catchweight fights marked male where either fighter has a fight marked female. These are corrected to female in the feature table only (currently 10, all women's bouts).
 
+## Baseline models
+
+```bash
+python -m src.ml.baseline                # fit on train, report on validation
+python -m src.ml.baseline --final-test   # also score the held-out test set, once, at the end
+```
+
+Splits are by `event_date`: train up to 2021-12-31, validation 2022–2023, and test from 2024-01-01. The test set is never scored, and its size isn't even printed, unless `--final-test` is passed.
+
+| Model | Description |
+| --- | --- |
+| `constant` | Always 0.5 |
+| `elo_formula` | `1 / (1 + 10 ** (-diff_ufc_elo / 400))` |
+| `elo_lr` | Logistic regression on `diff_ufc_elo` |
+| `full_lr` | Logistic regression on every `diff_` column plus `diff_ufc_debut` (`a_ufc_debut` minus `b_ufc_debut`) |
+
+Both logistic regressions:
+- fill null differences with 0 ("no known advantage")
+- scale by the training standard deviation without centring
+- have no intercept, so swapping sides A and B gives exactly 1 − p
+- choose `C` from 0.001–10 using 5 expanding-window folds within the training set, cut on whole dates so no date is split across folds
+
+The report gives log loss, Brier score and accuracy (a prediction of exactly 0.5 counts as half correct), overall and by experience group. It also gives a bootstrap interval over whole events for the log loss of `full_lr` minus `elo_lr`, a 10-bin calibration table, and `full_lr`'s coefficients. Many features are correlated, so individual coefficients aren't reliable.
+
+Validation results (1,008 fights):
+
+| Model | Log loss | Brier | Accuracy |
+| --- | --- | --- | --- |
+| `constant` | 0.6931 | 0.2500 | 50.0% |
+| `elo_formula` | 0.6846 | 0.2458 | 56.3% |
+| `elo_lr` | 0.6840 | 0.2454 | 56.3% |
+| `full_lr` | 0.6570 | 0.2327 | 60.2% |
+
+`full_lr` improves log loss over `elo_lr` by 0.027, with a 95% interval of 0.015 to 0.039.
+
+**Missing profile values leak the result.** When exactly one fighter has no reach, stance or date of birth, that fighter wins only about 7% of the time (12% for date of birth), and the rate is just as low among debutants. Profile fields seem to go unfilled for fighters who didn't last in the UFC. The baseline prints this check on train + validation every run. Missingness of these fields is never used as a feature. Filling the null difference with 0 doesn't reveal which side was missing, so a symmetric model can't exploit it.
+
 ## Tests
 
 ```bash
