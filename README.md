@@ -2,7 +2,7 @@
 
 ## Setup
 
-Requires Python 3.10+.
+Requires Python 3.12+ (needed by scikit-learn 1.10).
 
 ```bash
 python3 -m venv .venv
@@ -152,7 +152,7 @@ Validation results (1,008 fights):
 
 `full_lr` improves log loss over `elo_lr` by 0.027, with a 95% interval of 0.015 to 0.039.
 
-**Missing profile values leak the result.** When exactly one fighter has no reach, stance or date of birth, that fighter wins only about 7% of the time (12% for date of birth), and the rate is just as low among debutants. Profile fields seem to go unfilled for fighters who didn't last in the UFC. The baseline prints this check on train + validation every run. Missingness of these fields is never used as a feature. Filling the null difference with 0 doesn't reveal which side was missing, so a symmetric model can't exploit it.
+**Missing profile values leak the result.** When exactly one fighter has no reach, stance or date of birth, that fighter wins only about 7% of the time (12% for date of birth), and the rate is just as low among debutants. Profile fields seem to go unfilled for fighters who didn't last in the UFC. The baseline prints this check on train + validation every run. Missingness of these fields is never used as a feature. For the logistic regressions, filling a null difference with 0 is safe: a linear model with no intercept can't tell which side was missing. It isn't safe for tree models. A tree can combine a reach difference of exactly 0 with the debut difference to guess which fighter was missing, which is why boosting leaves out `diff_reach_cm`.
 
 ## Gradient boosting
 
@@ -175,6 +175,8 @@ Validation results (1,008 fights):
 | `full_lr_no_reach` | 0.6553 | 0.2319 | 60.8% |
 | `boosting` | 0.6607 | 0.2341 | 60.2% |
 | 50/50 `full_lr` + `boosting` | 0.6570 | 0.2325 | 60.9% |
+
+**`full_lr_no_reach` is the current chosen model.** It has the best validation log loss and Brier score, and it doesn't use reach, which is the profile field most often missing.
 
 Boosting doesn't beat `full_lr`: its log loss is 0.004 worse, with a 95% event-bootstrap interval of −0.003 to +0.010. The 50/50 average ties `full_lr`. With about 6,000 training fights the signal is mostly linear, and the age and Elo differences dominate permutation importance.
 

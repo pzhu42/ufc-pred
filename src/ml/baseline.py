@@ -213,8 +213,10 @@ def run(features: pd.DataFrame, final_test: bool = False) -> str:
     report += section(
         "Missing-profile check (train + validation, exactly one fighter missing)",
         table(missing_profile_check(pd.concat([train, valid])))
-        + "\nWell below 0.5 means a missing profile value predicts losing. Missingness is never used as a feature,"
-        + "\nand null differences are filled with 0, which doesn't reveal which side was missing.",
+        + "\nWell below 0.5 means a missing profile value predicts losing. Missingness is never used as a feature."
+        + "\nFilling null differences with 0 is safe for the logistic regressions, which can't tell which side was"
+        + "\nmissing. It isn't safe for tree models: a reach difference of exactly 0 combined with the debut"
+        + "\ndifference can hint at which fighter was missing.",
     )
 
     all_columns = diff_columns(features)
