@@ -178,23 +178,23 @@ def missing_profile_check(features: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).set_index(["column", "group"])
 
 
-def _section(title: str, body: str) -> str:
+def section(title: str, body: str) -> str:
     return f"\n== {title} ==\n{body}\n"
 
 
-def _table(frame: pd.DataFrame) -> str:
+def table(frame: pd.DataFrame) -> str:
     return frame.to_string(float_format=lambda v: f"{v:.4f}")
 
 
 def evaluate(frame: pd.DataFrame, models: dict[str, Model], label: str) -> tuple[str, dict[str, np.ndarray]]:
     predictions = {name: model(frame) for name, model in models.items()}
-    report = _section(f"{label} metrics", _table(metrics_table(frame, predictions)))
+    report = section(f"{label} metrics", table(metrics_table(frame, predictions)))
     groups = experience_group(frame)
     for group in EXPERIENCE_GROUPS:
         mask = (groups == group).to_numpy()
         if mask.any():
             subset = {name: p[mask] for name, p in predictions.items()}
-            report += _section(f"{label} metrics: {group}", _table(metrics_table(frame[mask], subset)))
+            report += section(f"{label} metrics: {group}", table(metrics_table(frame[mask], subset)))
     return report, predictions
 
 
@@ -202,7 +202,7 @@ def run(features: pd.DataFrame, final_test: bool = False) -> str:
     """Fit the baselines on train, report on validation, and only touch test when `final_test` is set."""
     splits = split(features)
     train, valid = splits["train"], splits["valid"]
-    report = _section(
+    report = section(
         "Splits",
         "\n".join(
             f"{name:5s} {len(frame):5d} fights  {frame.event_date.min()} to {frame.event_date.max()}"
@@ -210,19 +210,21 @@ def run(features: pd.DataFrame, final_test: bool = False) -> str:
             if name != "test" or final_test
         ),
     )
-    report += _section(
+    report += section(
         "Missing-profile check (train + validation, exactly one fighter missing)",
-        _table(missing_profile_check(pd.concat([train, valid])))
-        + "\nWell below 0.5 means a missing profile value predicts losing. Missingness is never used as a feature,"
-        + "\nand null differences are filled with 0, which doesn't reveal which side was missing.",
+        table(missing_profile_check(pd.concat([train, valid])))
+        + "\nWell below 0.5 means a missing profile value predicts losing. Missingness is never used as a feature."
+        + "\nFilling null differences with 0 is safe for the logistic regressions, which can't tell which side was"
+        + "\nmissing. It isn't safe for tree models: a reach difference of exactly 0 combined with the debut"
+        + "\ndifference can hint at which fighter was missing.",
     )
 
     all_columns = diff_columns(features)
     elo_lr, elo_c, elo_scores = fit_logistic(train, ELO_COLUMNS)
     full_lr, full_c, full_scores = fit_logistic(train, all_columns)
-    report += _section(
+    report += section(
         "C chosen by time-ordered folds within train",
-        _table(pd.DataFrame({"elo_lr": elo_scores, "full_lr": full_scores}).rename_axis("C"))
+        table(pd.DataFrame({"elo_lr": elo_scores, "full_lr": full_scores}).rename_axis("C"))
         + f"\nelo_lr C={elo_c:g}, full_lr C={full_c:g}",
     )
 
@@ -236,18 +238,18 @@ def run(features: pd.DataFrame, final_test: bool = False) -> str:
     report += body
 
     diff, low, high = bootstrap_log_loss_diff(valid, predictions["full_lr"], predictions["elo_lr"])
-    report += _section(
+    report += section(
         "Validation log loss, full_lr minus elo_lr (95% bootstrap over events)",
         f"{diff:+.4f}  [{low:+.4f}, {high:+.4f}]  ({N_BOOTSTRAP} resamples, seed {SEED})",
     )
-    report += _section(
-        "Validation calibration: full_lr", _table(calibration_table(valid.a_win.to_numpy(), predictions["full_lr"]))
+    report += section(
+        "Validation calibration: full_lr", table(calibration_table(valid.a_win.to_numpy(), predictions["full_lr"]))
     )
 
     coefs = pd.Series(full_lr[-1].coef_[0], index=all_columns, name="coef")
-    report += _section(
+    report += section(
         "full_lr coefficients (per training SD, sorted by size)",
-        _table(coefs.reindex(coefs.abs().sort_values(ascending=False).index).to_frame())
+        table(coefs.reindex(coefs.abs().sort_values(ascending=False).index).to_frame())
         + "\nMany features are strongly correlated, so individual coefficients are unreliable.",
     )
 

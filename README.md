@@ -2,7 +2,7 @@
 
 ## Setup
 
-Requires Python 3.10+.
+Requires Python 3.12+ (needed by scikit-learn 1.10).
 
 ```bash
 python3 -m venv .venv
@@ -152,7 +152,33 @@ Validation results (1,008 fights):
 
 `full_lr` improves log loss over `elo_lr` by 0.027, with a 95% interval of 0.015 to 0.039.
 
-**Missing profile values leak the result.** When exactly one fighter has no reach, stance or date of birth, that fighter wins only about 7% of the time (12% for date of birth), and the rate is just as low among debutants. Profile fields seem to go unfilled for fighters who didn't last in the UFC. The baseline prints this check on train + validation every run. Missingness of these fields is never used as a feature. Filling the null difference with 0 doesn't reveal which side was missing, so a symmetric model can't exploit it.
+**Missing profile values leak the result.** When exactly one fighter has no reach, stance or date of birth, that fighter wins only about 7% of the time (12% for date of birth), and the rate is just as low among debutants. Profile fields seem to go unfilled for fighters who didn't last in the UFC. The baseline prints this check on train + validation every run. Missingness of these fields is never used as a feature. For the logistic regressions, filling a null difference with 0 is safe: a linear model with no intercept can't tell which side was missing. It isn't safe for tree models. A tree can combine a reach difference of exactly 0 with the debut difference to guess which fighter was missing, which is why boosting leaves out `diff_reach_cm`.
+
+## Gradient boosting
+
+```bash
+python -m src.ml.boosting   # about a minute
+```
+
+`HistGradientBoostingClassifier`, using the same splits, folds, metrics and report as the baselines. It never scores the 2024+ test set.
+
+- **Inputs:** every `diff_` column except `diff_reach_cm`, plus `diff_ufc_debut`, `min_ufc_fights` (the smaller of the two fighters' prior fight counts), `scheduled_rounds`, `title_fight`, `gender` and `weight_class`. Reach, stance and raw `a_`/`b_` columns are never used, because missing profile values predict losing and trees could pick that up. Null `diff_age` and `diff_height_cm` are filled with 0, while null history differences stay null.
+- **Symmetry:** each training fight appears twice, as is and mirrored (differences negated, label flipped), and both copies always fall in the same fold. Predictions average `p(x)` and `1 − p(mirrored x)`, so swapping sides gives exactly 1 − p.
+- **Tuning:** a small grid over learning rate, max leaf nodes, min samples per leaf, L2 and `max_iter`, scored on the time-ordered training folds. Built-in early stopping is off because it uses a random split. Seeds are fixed.
+
+Validation results (1,008 fights):
+
+| Model | Log loss | Brier | Accuracy |
+| --- | --- | --- | --- |
+| `elo_lr` | 0.6840 | 0.2454 | 56.3% |
+| `full_lr` | 0.6570 | 0.2327 | 60.2% |
+| `full_lr_no_reach` | 0.6553 | 0.2319 | 60.8% |
+| `boosting` | 0.6607 | 0.2341 | 60.2% |
+| 50/50 `full_lr` + `boosting` | 0.6570 | 0.2325 | 60.9% |
+
+**`full_lr_no_reach` is the current chosen model.** It has the best validation log loss and Brier score, and it doesn't use reach, which is the profile field most often missing.
+
+Boosting doesn't beat `full_lr`: its log loss is 0.004 worse, with a 95% event-bootstrap interval of −0.003 to +0.010. The 50/50 average ties `full_lr`. With about 6,000 training fights the signal is mostly linear, and the age and Elo differences dominate permutation importance.
 
 ## Tests
 
