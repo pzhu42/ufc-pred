@@ -3,3 +3,4 @@ beautifulsoup4
 pandas
 lxml
 pytest
+scikit-learn>=1.10
