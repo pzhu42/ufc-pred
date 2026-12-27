@@ -3,7 +3,7 @@ import hashlib
 import logging
 import sys
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import NamedTuple
@@ -54,7 +54,10 @@ RECORD_FEATURES = [
 ]
 RATE_FEATURES = [f"ufc_{name}{suffix}" for suffix in ("", f"_l{RECENT}") for name in RATES]
 STATIC_FEATURES = ["age", "height_cm", "reach_cm", "stance"]
-FIGHTER_FEATURES = [*RECORD_FEATURES, *RATE_FEATURES, "ufc_elo", *STATIC_FEATURES]
+OPPONENT_FEATURES = [
+    "ufc_opp_elo_avg", f"ufc_opp_elo_avg_l{RECENT}", "ufc_best_win_elo", f"ufc_elo_change_l{RECENT}", "ufc_adj_sig_str_pm",
+]
+FIGHTER_FEATURES = [*RECORD_FEATURES, *RATE_FEATURES, "ufc_elo", *OPPONENT_FEATURES, *STATIC_FEATURES]
 NUMERIC_FEATURES = [f for f in FIGHTER_FEATURES if f not in ("ufc_debut", "stance")]
 FIGHT_COLUMNS = [
     "fight_id", "event_id", "event_date", "a_fighter_id", "b_fighter_id",
@@ -77,6 +80,10 @@ class Appearance:
     outcome: str | None
     method: str | None
     values: dict[str, float | None]
+    opponent_id: str
+    elo: float
+    opp_elo: float
+    opp_absorbed_pm: float | None = None
 
 
 def _value(raw) -> float | None:
@@ -144,8 +151,13 @@ def corrected_genders(fights: pd.DataFrame) -> pd.Series:
     return fights.gender.mask(suspect, "female")
 
 
-def build_histories(fights: pd.DataFrame, stats: pd.DataFrame) -> dict[str, list[Appearance]]:
-    """Every fighter's appearances in date order, with round-0 stats for both the fighter and the opponent."""
+def build_histories(
+    fights: pd.DataFrame, stats: pd.DataFrame, elo: dict[tuple[str, str], float]
+) -> dict[str, list[Appearance]]:
+    """Every fighter's appearances in date order, with round-0 stats and pre-fight Elo for both sides.
+
+    Each appearance also records what the opponent had absorbed per minute in their own fights on earlier dates.
+    """
     totals = {
         (row["fight_id"], row["fighter_id"]): {c: _value(row[c]) for c in STAT_COLUMNS}
         for row in stats[stats["round"] == 0].to_dict("records")
@@ -165,10 +177,21 @@ def build_histories(fights: pd.DataFrame, stats: pd.DataFrame) -> dict[str, list
                 **{f"opp_{c}": v for c, v in opp.items()},
             }
             histories[fighter].append(
-                Appearance(fight.fight_id, fight.event_date, _outcome(fight.result, corner), _str(fight.method), values)
+                Appearance(
+                    fight.fight_id, fight.event_date, _outcome(fight.result, corner), _str(fight.method), values,
+                    opponent_id=opponent,
+                    elo=elo[(fight.fight_id, fighter)],
+                    opp_elo=elo[(fight.fight_id, opponent)],
+                )
             )
     for appearances in histories.values():
         appearances.sort(key=lambda a: (a.event_date, a.fight_id))
+
+    absorbed = RATES["sig_str_absorbed_pm"]
+    for appearances in histories.values():
+        for i, a in enumerate(appearances):
+            earlier = [o for o in histories[a.opponent_id] if o.event_date < a.event_date]
+            appearances[i] = replace(a, opp_absorbed_pm=_rate(earlier, absorbed))
     return histories
 
 
@@ -246,6 +269,28 @@ def _static(fighter: dict | None, fight_date: date) -> dict:
     }
 
 
+def _mean(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def _opponent_quality(prior: list[Appearance], elo: float) -> dict:
+    """Opponent strength, using each opponent's Elo and stats as they stood before that past fight."""
+    recent = prior[-RECENT:]
+    adjusted = [
+        a.values["sig_str_landed"] / a.values["minutes"] - a.opp_absorbed_pm
+        for a in prior
+        if a.values["sig_str_landed"] is not None and a.values["minutes"] and a.opp_absorbed_pm is not None
+    ]
+    wins = [a.opp_elo for a in prior if a.outcome == "win"]
+    return {
+        "ufc_opp_elo_avg": _mean([a.opp_elo for a in prior]),
+        f"ufc_opp_elo_avg_l{RECENT}": _mean([a.opp_elo for a in recent]),
+        "ufc_best_win_elo": max(wins) if wins else None,
+        f"ufc_elo_change_l{RECENT}": elo - recent[0].elo if recent else None,
+        "ufc_adj_sig_str_pm": _mean(adjusted),
+    }
+
+
 def fighter_features(history: list[Appearance], fight_date: str, fighter: dict | None, elo: float) -> dict:
     """Pre-fight features for one fighter, using only fights on dates strictly before `fight_date`."""
     prior = [a for a in history if a.event_date < fight_date]
@@ -256,6 +301,7 @@ def fighter_features(history: list[Appearance], fight_date: str, fighter: dict |
         **{f"ufc_{name}": _rate(prior, rate) for name, rate in RATES.items()},
         **{f"ufc_{name}_l{RECENT}": _rate(recent, rate) for name, rate in RATES.items()},
         "ufc_elo": elo,
+        **_opponent_quality(prior, elo),
         **_static(fighter, day),
     }
 
@@ -269,8 +315,8 @@ def build_features(tables: dict[str, pd.DataFrame], start: str = START_DATE) -> 
     stats = tables[FIGHT_STATS.name]
     check_missing_stats(fights, stats)
     genders = corrected_genders(fights)
-    histories = build_histories(fights, stats)
     elo = elo_ratings(fights)
+    histories = build_histories(fights, stats, elo)
     fighters = {row["fighter_id"]: row for row in tables[FIGHTERS.name].to_dict("records")}
 
     output = fights.result.isin(["fighter_1", "fighter_2"]) & (fights.method != "DQ") & (fights.event_date >= start)

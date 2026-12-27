@@ -26,6 +26,15 @@ CALIBRATION_BINS = 10
 PROFILE_COLUMNS = ("reach_cm", "age", "stance", "height_cm")
 ELO_COLUMNS = ["diff_ufc_elo"]
 DEBUT_DIFF = "diff_ufc_debut"
+_RATES = ("sig_str_landed_pm", "sig_str_absorbed_pm", "sig_str_acc", "sig_str_def", "td_landed_p15", "td_acc", "td_def",
+          "sub_att_p15", "kd_p15", "ctrl_share")
+FULL_DIFFS = (
+    *(f"diff_ufc_{c}" for c in ("fights", "wins", "losses", "draws", "no_contests", "win_rate", "win_streak",
+                                "finish_rate", "days_since_last_fight")),
+    *(f"diff_ufc_{r}" for r in _RATES),
+    *(f"diff_ufc_{r}_l3" for r in _RATES),
+    "diff_ufc_elo", "diff_age", "diff_height_cm", "diff_reach_cm",
+)
 EXPERIENCE_GROUPS = ("debutant", "1-2 fights", "3+ fights")
 
 Model = Callable[[pd.DataFrame], np.ndarray]
@@ -72,7 +81,8 @@ def design(features: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
 
 
 def diff_columns(features: pd.DataFrame) -> list[str]:
-    return [c for c in features.columns if c.startswith("diff_")] + [DEBUT_DIFF]
+    """The fixed full_lr inputs, so newly added features never enter the existing models silently."""
+    return [c for c in FULL_DIFFS if c in features.columns] + [DEBUT_DIFF]
 
 
 def logistic(C: float) -> Pipeline:
@@ -198,16 +208,15 @@ def evaluate(frame: pd.DataFrame, models: dict[str, Model], label: str) -> tuple
     return report, predictions
 
 
-def run(features: pd.DataFrame, final_test: bool = False) -> str:
-    """Fit the baselines on train, report on validation, and only touch test when `final_test` is set."""
+def run(features: pd.DataFrame) -> str:
+    """Fit the baselines on train and report on validation. The test set is only scored by `src.ml.final_test`."""
     splits = split(features)
     train, valid = splits["train"], splits["valid"]
     report = section(
         "Splits",
         "\n".join(
             f"{name:5s} {len(frame):5d} fights  {frame.event_date.min()} to {frame.event_date.max()}"
-            for name, frame in splits.items()
-            if name != "test" or final_test
+            for name, frame in (("train", train), ("valid", valid))
         ),
     )
     report += section(
@@ -252,23 +261,18 @@ def run(features: pd.DataFrame, final_test: bool = False) -> str:
         table(coefs.reindex(coefs.abs().sort_values(ascending=False).index).to_frame())
         + "\nMany features are strongly correlated, so individual coefficients are unreliable.",
     )
-
-    if final_test:
-        body, _ = evaluate(splits["test"], models, "Test")
-        report += body
     return report
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m src.ml.baseline", description="Fit and evaluate baseline models")
     parser.add_argument("--features", type=Path, default=FEATURES_PATH, help="feature table CSV")
-    parser.add_argument("--final-test", action="store_true", help="also score the held-out test set (2024 onwards)")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     features = load_features(args.features)
     log.info("Loaded %d fights from %s", len(features), args.features)
-    print(run(features, final_test=args.final_test))
+    print(run(features))
     return 0
 
 
