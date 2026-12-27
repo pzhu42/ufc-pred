@@ -5,6 +5,7 @@ import pytest
 from src.scraper.parse import (
     WeightClass,
     extract_id,
+    fighter_names,
     is_event_complete,
     normalize_method,
     normalize_weight_class,
@@ -218,3 +219,28 @@ def test_parse_fights_unknown_flag_stores_null_result(caplog):
         [fight] = parse_fights(html, "evt", SCRAPED_AT)
     assert fight.result is None
     assert "Unknown result flags" in caplog.text
+
+
+UPCOMING_EVENT = "6bbb8dc6e128779e"
+
+
+def test_upcoming_event_bouts_have_no_result(fixture_html):
+    html = fixture_html("event_upcoming_rodriguez_garcia.html")
+    fights = parse_fights(html, UPCOMING_EVENT, SCRAPED_AT, upcoming=True)
+    assert len(fights) == 13 and [f.bout_order for f in fights] == list(range(1, 14))
+    assert all(f.result is None and f.method is None and f.round is None and f.time_seconds is None for f in fights)
+    main = fights[0]
+    assert (main.fight_id, main.fighter_1_id, main.fighter_2_id) == ("f2c9950b9e47f04f", "cbf5e6f231b55443", "97cf1a2c7c5e7889")
+    assert (main.weight_class, main.gender) == ("Featherweight", "male")
+    names = fighter_names(html)
+    assert (names["cbf5e6f231b55443"], names["97cf1a2c7c5e7889"]) == ("Yair Rodriguez", "Steve Garcia")
+    assert len(names) == 26
+
+    assert parse_fights(html, UPCOMING_EVENT, SCRAPED_AT) == []
+    assert parse_fights(fixture_html("event_ufc_335.html"), "fa2fca260beeb9c0", SCRAPED_AT, upcoming=True) == []
+
+
+def test_upcoming_listing(fixture_html):
+    listings = parse_event_list(fixture_html("events_upcoming.html"))
+    assert listings[0].event_id == UPCOMING_EVENT and listings[0].event_date == "2027-01-16"
+    assert len(listings) == 6 and all(e.event_date > "2026-12-27" for e in listings)

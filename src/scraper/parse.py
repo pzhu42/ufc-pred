@@ -161,18 +161,27 @@ def is_event_complete(html: str) -> bool:
     return bool(rows) and all(row.select_one("i.b-flag__text") for row in rows)
 
 
-def parse_fights(html: str, event_id: str, scraped_at: str) -> list[Fight]:
-    """Parse every bout on an event-details page in card order (bout_order 1 = main event)."""
+def parse_fights(html: str, event_id: str, scraped_at: str, upcoming: bool = False) -> list[Fight]:
+    """Parse every bout on an event-details page in card order (bout_order 1 = main event).
+
+    By default only bouts with a result are kept. With `upcoming`, only bouts without one are kept, with no result.
+    """
     rows = _soup(html).select("tbody tr.b-fight-details__table-row")
     fights = []
     for bout_order, row in enumerate(rows, 1):
-        fight = _parse_fight_row(row, event_id, bout_order, scraped_at)
+        fight = _parse_fight_row(row, event_id, bout_order, scraped_at, upcoming)
         if fight:
             fights.append(fight)
     return fights
 
 
-def _parse_fight_row(row: Tag, event_id: str, bout_order: int, scraped_at: str) -> Fight | None:
+def fighter_names(html: str) -> dict[str, str]:
+    """Fighter ID to name for every fighter linked from an event page's bouts."""
+    links = _soup(html).select("tbody tr.b-fight-details__table-row td:nth-of-type(2) a")
+    return {fid: _text(a) for a in links if (fid := extract_id(a.get("href", ""), "fighter"))}
+
+
+def _parse_fight_row(row: Tag, event_id: str, bout_order: int, scraped_at: str, upcoming: bool) -> Fight | None:
     cols = row.select("td")
     fight_id = extract_id(row.get("data-href", ""), "fight")
     if len(cols) < 10 or not fight_id:
@@ -180,11 +189,11 @@ def _parse_fight_row(row: Tag, event_id: str, bout_order: int, scraped_at: str) 
         return None
 
     flags = tuple(_text(f).lower() for f in cols[0].select("i.b-flag__text"))
-    if not flags:
-        log.info("Skipping bout %s with no result yet", fight_id)
+    if bool(flags) == upcoming:
+        log.info("Skipping bout %s: %s", fight_id, "already has a result" if upcoming else "no result yet")
         return None
     result = FLAG_RESULTS.get(flags)
-    if result is None:
+    if result is None and not upcoming:
         log.warning("Unknown result flags %s for bout %s", flags, fight_id)
 
     fighter_ids = [extract_id(a.get("href", ""), "fighter") for a in cols[1].select("a")]
