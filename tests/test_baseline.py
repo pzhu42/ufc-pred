@@ -193,7 +193,7 @@ def run_cli(tmp_path, capsys, features, *args) -> str:
     return capsys.readouterr().out
 
 
-def test_test_metrics_only_with_final_test(tmp_path, capsys, features):
+def test_test_set_is_never_scored(tmp_path, capsys, features):
     default = run_cli(tmp_path, capsys, features)
     assert "Validation metrics" in default
     assert "Test" not in default and "test " not in default
@@ -202,8 +202,8 @@ def test_test_metrics_only_with_final_test(tmp_path, capsys, features):
     flipped.loc[flipped.event_date >= "2024-01-01", "a_win"] = 1 - flipped.a_win
     assert run_cli(tmp_path, capsys, flipped) == default
 
-    final = run_cli(tmp_path, capsys, features, "--final-test")
-    assert "Test metrics" in final and "test " in final
+    with pytest.raises(SystemExit):
+        main(["--features", str(tmp_path / "features.csv"), "--final-test"])
 
 
 def test_fixed_seeds_give_identical_output(tmp_path, capsys, features):

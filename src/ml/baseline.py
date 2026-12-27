@@ -208,16 +208,15 @@ def evaluate(frame: pd.DataFrame, models: dict[str, Model], label: str) -> tuple
     return report, predictions
 
 
-def run(features: pd.DataFrame, final_test: bool = False) -> str:
-    """Fit the baselines on train, report on validation, and only touch test when `final_test` is set."""
+def run(features: pd.DataFrame) -> str:
+    """Fit the baselines on train and report on validation. The test set is only scored by `src.ml.final_test`."""
     splits = split(features)
     train, valid = splits["train"], splits["valid"]
     report = section(
         "Splits",
         "\n".join(
             f"{name:5s} {len(frame):5d} fights  {frame.event_date.min()} to {frame.event_date.max()}"
-            for name, frame in splits.items()
-            if name != "test" or final_test
+            for name, frame in (("train", train), ("valid", valid))
         ),
     )
     report += section(
@@ -262,23 +261,18 @@ def run(features: pd.DataFrame, final_test: bool = False) -> str:
         table(coefs.reindex(coefs.abs().sort_values(ascending=False).index).to_frame())
         + "\nMany features are strongly correlated, so individual coefficients are unreliable.",
     )
-
-    if final_test:
-        body, _ = evaluate(splits["test"], models, "Test")
-        report += body
     return report
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m src.ml.baseline", description="Fit and evaluate baseline models")
     parser.add_argument("--features", type=Path, default=FEATURES_PATH, help="feature table CSV")
-    parser.add_argument("--final-test", action="store_true", help="also score the held-out test set (2024 onwards)")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     features = load_features(args.features)
     log.info("Loaded %d fights from %s", len(features), args.features)
-    print(run(features, final_test=args.final_test))
+    print(run(features))
     return 0
 
 
