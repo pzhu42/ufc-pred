@@ -26,6 +26,15 @@ CALIBRATION_BINS = 10
 PROFILE_COLUMNS = ("reach_cm", "age", "stance", "height_cm")
 ELO_COLUMNS = ["diff_ufc_elo"]
 DEBUT_DIFF = "diff_ufc_debut"
+_RATES = ("sig_str_landed_pm", "sig_str_absorbed_pm", "sig_str_acc", "sig_str_def", "td_landed_p15", "td_acc", "td_def",
+          "sub_att_p15", "kd_p15", "ctrl_share")
+FULL_DIFFS = (
+    *(f"diff_ufc_{c}" for c in ("fights", "wins", "losses", "draws", "no_contests", "win_rate", "win_streak",
+                                "finish_rate", "days_since_last_fight")),
+    *(f"diff_ufc_{r}" for r in _RATES),
+    *(f"diff_ufc_{r}_l3" for r in _RATES),
+    "diff_ufc_elo", "diff_age", "diff_height_cm", "diff_reach_cm",
+)
 EXPERIENCE_GROUPS = ("debutant", "1-2 fights", "3+ fights")
 
 Model = Callable[[pd.DataFrame], np.ndarray]
@@ -72,7 +81,8 @@ def design(features: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
 
 
 def diff_columns(features: pd.DataFrame) -> list[str]:
-    return [c for c in features.columns if c.startswith("diff_")] + [DEBUT_DIFF]
+    """The fixed full_lr inputs, so newly added features never enter the existing models silently."""
+    return [c for c in FULL_DIFFS if c in features.columns] + [DEBUT_DIFF]
 
 
 def logistic(C: float) -> Pipeline:
