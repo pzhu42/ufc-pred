@@ -126,11 +126,10 @@ Opponent values are always as they stood before the past fight, never the oppone
 ## Baseline models
 
 ```bash
-python -m src.ml.baseline                # fit on train, report on validation
-python -m src.ml.baseline --final-test   # also score the held-out test set, once, at the end
+python -m src.ml.baseline   # fit on train, report on validation
 ```
 
-Splits are by `event_date`: train up to 2021-12-31, validation 2022–2023, and test from 2024-01-01. The test set is never scored, and its size isn't even printed, unless `--final-test` is passed.
+Splits are by `event_date`: train up to 2021-12-31, validation 2022–2023, and test from 2024-01-01. Development scripts never score the test set or print its size. The only way to score it is `src.ml.final_test` (see [Final test](#final-test)).
 
 | Model | Description |
 | --- | --- |
@@ -182,7 +181,7 @@ Validation results (1,008 fights):
 | `boosting` | 0.6607 | 0.2341 | 60.2% |
 | 50/50 `full_lr` + `boosting` | 0.6570 | 0.2325 | 60.9% |
 
-**`full_lr_no_reach` is the current chosen model.** It has the best validation log loss and Brier score, and it doesn't use reach, which is the profile field most often missing.
+`full_lr_no_reach` has the best validation log loss and Brier score here, and it doesn't use reach, which is the profile field most often missing. It's the base for [model v1](#model-v1).
 
 Boosting doesn't beat `full_lr`: its log loss is 0.004 worse, with a 95% event-bootstrap interval of −0.003 to +0.010. The 50/50 average ties `full_lr`. With about 6,000 training fights the signal is mostly linear, and the age and Elo differences dominate permutation importance.
 
@@ -200,7 +199,28 @@ Tests whether the opponent features improve `full_lr_no_reach`, using the same s
 | `current+opp_elo` | 0.6665 | 0.6526 | 0.2308 | 60.7% | −0.0026 [−0.0071, +0.0019] |
 | `current+opp_all` | 0.6666 | 0.6528 | 0.2309 | 60.3% | −0.0024 [−0.0069, +0.0022] |
 
-The Elo-based features help a little and consistently (both in training CV and on validation), almost all of it in fights where both fighters have 3+ UFC fights. The interval spans 0, though, so the gain isn't clear. The adjusted strike rate adds nothing on top. `full_lr_no_reach` stays the chosen model for now.
+The Elo-based features help a little and consistently (both in training CV and on validation), almost all of it in fights where both fighters have 3+ UFC fights. **The 95% interval spans zero, so the gain isn't statistically clear.** The adjusted strike rate adds nothing on top. Because the direction agrees in CV and validation and the features are cheap and leakage-tested, v1 keeps the four Elo-based ones and drops the adjusted strike rate.
+
+## Model v1
+
+`src/ml/model.py` is the single definition of the frozen v1 model, `current+opp_elo` from the comparison above:
+
+- logistic regression with nulls filled with 0, scaling by the training standard deviation without centring, and no intercept
+- `C` fixed at 0.01, the value training CV chose for all three comparison models, and not re-tuned
+- an explicit list of 37 inputs: the 33 `full_lr_no_reach` inputs (`FULL_DIFFS` without reach, plus `diff_ufc_debut`) and `diff_ufc_opp_elo_avg`, `diff_ufc_opp_elo_avg_l3`, `diff_ufc_best_win_elo`, `diff_ufc_elo_change_l3`
+- no reach and no `diff_ufc_adj_sig_str_pm`
+
+Validation (fit on 2001–2021): log loss 0.6526, Brier 0.2308, accuracy 60.7%.
+
+## Final test
+
+```bash
+python -m src.ml.final_test --confirm   # once, when the model is final
+```
+
+Fits `constant` (0.5), `elo_lr` and v1 on every fight up to 2023-12-31 (train and validation together), then scores fights from 2024-01-01 onwards once. `elo_lr` picks its `C` by time-ordered folds within the fit data. The report gives log loss, Brier score and accuracy overall, by experience group and by year, v1's calibration table, and a 95% event bootstrap interval for v1 minus `elo_lr`.
+
+Without `--confirm` it refuses to run and prints nothing about the test set. The report is saved to `reports/final_test_v1.txt`, and the script refuses to run if that file already exists, so the test can't be quietly rerun after changes. It hasn't been run yet.
 
 ## Tests
 
@@ -208,4 +228,4 @@ The Elo-based features help a little and consistently (both in training CV and o
 pytest
 ```
 
-Scraper tests run against saved pages in `tests/fixtures/` and never hit the network. Feature tests use small hand-built tables with hand-calculated values. They check that a fight's own result and stats, later fights, same-day fights and corner order never change a row.
+Scraper tests run against saved pages in `tests/fixtures/` and never hit the network. Feature tests use small hand-built tables with hand-calculated values. They check that a fight's own result and stats, later fights, same-day fights and corner order never change a row. Model tests use synthetic data only, and never touch the real test set.
