@@ -110,6 +110,12 @@ One row per fight, sorted by `event_date` then `fight_id`. Each fighter's featur
 | `ufc_elo` | Elo before the fight: start 1500, K=32, a draw scores 0.5, no contests are skipped. All fights on a date are rated from the ratings before that date, then updated together |
 | `age` | Years on the fight date |
 | `height_cm`, `reach_cm`, `stance` | From the fighter profile |
+| `ufc_opp_elo_avg`, `ufc_opp_elo_avg_l3` | Average Elo of past opponents going into each of those fights, over all prior fights / the last 3 |
+| `ufc_best_win_elo` | Highest pre-fight Elo among opponents beaten (draws and no contests don't count) |
+| `ufc_elo_change_l3` | Current Elo minus Elo before the third most recent fight (or the first, if fewer than 3) |
+| `ufc_adj_sig_str_pm` | Average over past fights of significant strikes landed per minute minus what that opponent had absorbed per minute in their own fights on earlier dates. Fights where the opponent had no earlier stats are skipped |
+
+Opponent values are always as they stood before the past fight, never the opponent's later rating or stats. The opponent features are null with no usable history.
 
 **Missing data.** Rates are the sum of the stats divided by the sum of the minutes (or attempts), using the round-0 totals. A fight with a null value is left out of both the top and bottom of that rate only. Debutants and fighters with no usable stats get null rates, not 0. Nothing is imputed. About 15% of each side's rates are null, almost all of them debuts. Takedown accuracy and defence are null more often, because they're undefined when no takedowns were attempted.
 
@@ -131,7 +137,7 @@ Splits are by `event_date`: train up to 2021-12-31, validation 2022–2023, and 
 | `constant` | Always 0.5 |
 | `elo_formula` | `1 / (1 + 10 ** (-diff_ufc_elo / 400))` |
 | `elo_lr` | Logistic regression on `diff_ufc_elo` |
-| `full_lr` | Logistic regression on every `diff_` column plus `diff_ufc_debut` (`a_ufc_debut` minus `b_ufc_debut`) |
+| `full_lr` | Logistic regression on a fixed list of 33 `diff_` columns (`FULL_DIFFS`: record, rates, Elo, age, height, reach) plus `diff_ufc_debut` (`a_ufc_debut` minus `b_ufc_debut`). New features don't enter it automatically |
 
 Both logistic regressions:
 - fill null differences with 0 ("no known advantage")
@@ -162,7 +168,7 @@ python -m src.ml.boosting   # about a minute
 
 `HistGradientBoostingClassifier`, using the same splits, folds, metrics and report as the baselines. It never scores the 2024+ test set.
 
-- **Inputs:** every `diff_` column except `diff_reach_cm`, plus `diff_ufc_debut`, `min_ufc_fights` (the smaller of the two fighters' prior fight counts), `scheduled_rounds`, `title_fight`, `gender` and `weight_class`. Reach, stance and raw `a_`/`b_` columns are never used, because missing profile values predict losing and trees could pick that up. Null `diff_age` and `diff_height_cm` are filled with 0, while null history differences stay null.
+- **Inputs:** the `full_lr` columns except `diff_reach_cm`, plus `diff_ufc_debut`, `min_ufc_fights` (the smaller of the two fighters' prior fight counts), `scheduled_rounds`, `title_fight`, `gender` and `weight_class`. Reach, stance and raw `a_`/`b_` columns are never used, because missing profile values predict losing and trees could pick that up. Null `diff_age` and `diff_height_cm` are filled with 0, while null history differences stay null.
 - **Symmetry:** each training fight appears twice, as is and mirrored (differences negated, label flipped), and both copies always fall in the same fold. Predictions average `p(x)` and `1 − p(mirrored x)`, so swapping sides gives exactly 1 − p.
 - **Tuning:** a small grid over learning rate, max leaf nodes, min samples per leaf, L2 and `max_iter`, scored on the time-ordered training folds. Built-in early stopping is off because it uses a random split. Seeds are fixed.
 
@@ -179,6 +185,22 @@ Validation results (1,008 fights):
 **`full_lr_no_reach` is the current chosen model.** It has the best validation log loss and Brier score, and it doesn't use reach, which is the profile field most often missing.
 
 Boosting doesn't beat `full_lr`: its log loss is 0.004 worse, with a 95% event-bootstrap interval of −0.003 to +0.010. The 50/50 average ties `full_lr`. With about 6,000 training fights the signal is mostly linear, and the age and Elo differences dominate permutation importance.
+
+## Opponent-quality comparison
+
+```bash
+python -m src.ml.compare
+```
+
+Tests whether the opponent features improve `full_lr_no_reach`, using the same splits, folds and report as the baselines. It never scores the 2024+ test set. `current` is `full_lr_no_reach`; the others add the four Elo-based opponent differences, then those plus `diff_ufc_adj_sig_str_pm`.
+
+| Model | CV log loss (train) | Log loss | Brier | Accuracy | Log loss vs `current` (95% event bootstrap) |
+| --- | --- | --- | --- | --- | --- |
+| `current` | 0.6687 | 0.6553 | 0.2319 | 60.8% | |
+| `current+opp_elo` | 0.6665 | 0.6526 | 0.2308 | 60.7% | −0.0026 [−0.0071, +0.0019] |
+| `current+opp_all` | 0.6666 | 0.6528 | 0.2309 | 60.3% | −0.0024 [−0.0069, +0.0022] |
+
+The Elo-based features help a little and consistently (both in training CV and on validation), almost all of it in fights where both fighters have 3+ UFC fights. The interval spans 0, though, so the gain isn't clear. The adjusted strike rate adds nothing on top. `full_lr_no_reach` stays the chosen model for now.
 
 ## Tests
 
