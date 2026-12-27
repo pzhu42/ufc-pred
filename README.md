@@ -220,7 +220,19 @@ python -m src.ml.final_test --confirm   # once, when the model is final
 
 Fits `constant` (0.5), `elo_lr` and v1 on every fight up to 2023-12-31 (train and validation together), then scores fights from 2024-01-01 onwards once. `elo_lr` picks its `C` by time-ordered folds within the fit data. The report gives log loss, Brier score and accuracy overall, by experience group and by year, v1's calibration table, and a 95% event bootstrap interval for v1 minus `elo_lr`.
 
-Without `--confirm` it refuses to run and prints nothing about the test set. The report is saved to `reports/final_test_v1.txt`, and the script refuses to run if that file already exists, so the test can't be quietly rerun after changes. It hasn't been run yet.
+Without `--confirm` it refuses to run and prints nothing about the test set. The report is saved to `reports/final_test_v1.txt`, and the script refuses to run if that file already exists, so the test can't be quietly rerun after changes.
+
+It was run once on 2026-12-27, giving [`reports/final_test_v1.txt`](reports/final_test_v1.txt). Results on 1,561 test fights (2024-01-13 to 2026-12-12):
+
+| Model | Log loss | Brier | Accuracy |
+| --- | --- | --- | --- |
+| `constant` | 0.6931 | 0.2500 | 50.0% |
+| `elo_lr` | 0.6839 | 0.2454 | 55.5% |
+| v1 | 0.6386 | 0.2239 | 63.2% |
+
+v1 minus `elo_lr` log loss is −0.0453, with a 95% event bootstrap interval of −0.0561 to −0.0344, entirely below zero. v1 holds up out of sample. It beats `elo_lr` in every experience group and every year. Test log loss is a bit better than validation (0.6526), partly because the final fit uses two more years of fights, but it isn't low enough to suggest a leak. Single years and the sparse calibration bins are too noisy to read much into.
+
+v1 is now fixed. It won't be changed and re-scored on this test set; only fights after 2026-12-12 can give another clean test.
 
 ## Tests
 
