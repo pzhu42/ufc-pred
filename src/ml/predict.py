@@ -2,17 +2,18 @@ import argparse
 import csv
 import logging
 import sys
-from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from dataclasses import asdict, dataclass, replace
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
 
 from ..scraper.fetch import MIN_DELAY, UFCStatsClient
 from ..scraper.load import OUTPUT_DIR as RAW_DIR
-from ..scraper.models import EVENTS, FIGHTERS, FIGHTS, Event, EventListing, Fight, Table
+from ..scraper.models import EVENTS, FIGHTERS, FIGHTS, Event, EventListing, Fight, Fighter, Table
 from ..scraper.parse import fighter_names, parse_event, parse_event_list, parse_fights
-from ..scraper.ufcstats import scrape_fighters
+from ..scraper.parse_fighter import parse_fighter
+from ..scraper.ufcstats import EmptyListingError
 from ..scraper.urls import BASE_URL, EVENTS_URL
 from ..scraper.validate import load_tables
 from .features import build_features
@@ -21,6 +22,8 @@ from .freeze import MODEL_PATH, Frozen, load
 log = logging.getLogger(__name__)
 
 UPCOMING_URL = f"{BASE_URL}/statistics/events/upcoming?page=all"
+DEFAULT_DAYS = 7
+PROFILE_FIELDS = {"dob": "date of birth", "height_cm": "height"}
 LOG_PATH = Path(__file__).resolve().parents[2] / "predictions" / "v1.csv"
 LOG_COLUMNS = [
     "predicted_at", "model_hash", "event_id", "fight_id", "event_date",
@@ -40,6 +43,17 @@ class Card:
     names: dict[str, str]
 
 
+@dataclass(frozen=True)
+class RunResult:
+    report: str
+    events_skipped: int
+    bouts_skipped: int
+
+    @property
+    def has_skips(self) -> bool:
+        return bool(self.events_skipped or self.bouts_skipped)
+
+
 def check_up_to_date(completed: list[EventListing], stored_event_ids: set[str], today: date) -> None:
     """Stop if UFCStats lists an event before today that isn't stored yet, since histories would be out of date."""
     missing = [
@@ -53,15 +67,16 @@ def check_up_to_date(completed: list[EventListing], stored_event_ids: set[str], 
         )
 
 
-def upcoming_listings(listings: list[EventListing], today: date) -> list[EventListing]:
-    """Events dated after today's UTC date, soonest first."""
-    later = [e for e in listings if e.event_date and e.event_date > today.isoformat()]
-    return sorted(later, key=lambda e: e.event_date)
+def upcoming_listings(listings: list[EventListing], today: date, days: int = DEFAULT_DAYS) -> list[EventListing]:
+    """Events dated after today's UTC date and at most `days` days ahead, soonest first."""
+    last = (today + timedelta(days=days)).isoformat()
+    window = [e for e in listings if e.event_date and today.isoformat() < e.event_date <= last]
+    return sorted(window, key=lambda e: e.event_date)
 
 
-def scrape_cards(client: UFCStatsClient, listings: list[EventListing]) -> list[Card]:
-    """Upcoming events and their bouts, fetched fresh and never cached."""
-    cards = []
+def scrape_cards(client: UFCStatsClient, listings: list[EventListing]) -> tuple[list[Card], int]:
+    """Upcoming events and their bouts, fetched fresh and never cached. Also returns how many events were skipped."""
+    cards, skipped = [], 0
     for listing in listings:
         try:
             page = client.get(listing.url, use_cache=False)
@@ -69,12 +84,48 @@ def scrape_cards(client: UFCStatsClient, listings: list[EventListing]) -> list[C
             fights = parse_fights(page.html, listing.event_id, page.fetched_at, upcoming=True)
         except Exception:
             log.exception("Skipping %s: failed to scrape", listing.url)
+            skipped += 1
             continue
         if not event.event_date or not fights:
             log.warning("Skipping %s: page has no date or upcoming bouts", listing.url)
+            skipped += 1
             continue
         cards.append(Card(event, fights, fighter_names(page.html)))
-    return cards
+    return cards, skipped
+
+
+def profiles_needed(tables: dict[str, pd.DataFrame], fighter_ids: set[str]) -> list[str]:
+    """Fighters missing from fighters.csv, or stored without a date of birth or height."""
+    stored = tables[FIGHTERS.name].set_index("fighter_id")
+    complete = set(stored.index[stored[list(PROFILE_FIELDS)].notna().all(axis=1)])
+    return sorted(fighter_ids - complete)
+
+
+def fetch_profiles(client: UFCStatsClient, fighter_ids: list[str]) -> tuple[list[Fighter], set[str]]:
+    """Fresh profiles, never read from or written to the HTML cache. Also returns the IDs that failed."""
+    fresh, failed = [], set()
+    for fighter_id in fighter_ids:
+        try:
+            page = client.get(f"/fighter-details/{fighter_id}", use_cache=False)
+            fighter = parse_fighter(page.html, fighter_id, page.fetched_at)
+        except Exception:
+            log.exception("Failed to fetch profile for fighter %s", fighter_id)
+            fighter = None
+        if fighter is None:
+            failed.add(fighter_id)
+            continue
+        missing = [label for field, label in PROFILE_FIELDS.items() if getattr(fighter, field) is None]
+        if missing:
+            log.warning("%s (%s) has no %s on UFCStats", fighter.name, fighter_id, " or ".join(missing))
+        fresh.append(fighter)
+    return fresh, failed
+
+
+def with_profiles(tables: dict[str, pd.DataFrame], fresh: list[Fighter]) -> dict[str, pd.DataFrame]:
+    """A copy of the tables with fresh profiles replacing any stored ones, in memory only."""
+    ids = {f.fighter_id for f in fresh}
+    kept = tables[FIGHTERS.name][~tables[FIGHTERS.name].fighter_id.isin(ids)]
+    return tables | {FIGHTERS.name: _append(tables | {FIGHTERS.name: kept}, FIGHTERS, fresh)}
 
 
 def with_card(tables: dict[str, pd.DataFrame], card: Card) -> dict[str, pd.DataFrame]:
@@ -164,31 +215,56 @@ def append_log(predictions: pd.DataFrame, path: Path) -> int:
     return len(new)
 
 
-def run(client, tables: dict[str, pd.DataFrame], frozen: Frozen, log_path: Path, now: datetime) -> str:
-    today = now.date()
-    completed = parse_event_list(client.get(EVENTS_URL, use_cache=False).html)
-    if not completed:
-        raise OutOfDateError(f"No events found on {EVENTS_URL}; the listing page may have failed to load")
-    check_up_to_date(completed, set(tables[EVENTS.name].event_id), today)
+def _listing(client: UFCStatsClient, url: str) -> list[EventListing]:
+    listings = parse_event_list(client.get(url, use_cache=False).html)
+    if not listings:
+        raise EmptyListingError(f"No events found on {url}; the listing page may have failed to load")
+    return listings
 
-    upcoming = parse_event_list(client.get(UPCOMING_URL, use_cache=False).html)
-    cards = scrape_cards(client, upcoming_listings(upcoming, today))
-    known = set(tables[FIGHTERS.name].fighter_id)
-    missing = sorted({fid for card in cards for f in card.fights for fid in (f.fighter_1_id, f.fighter_2_id)} - known)
-    if missing:
-        log.info("Fetching %d missing fighter profiles", len(missing))
-        tables = tables | {FIGHTERS.name: _append(tables, FIGHTERS, scrape_fighters(client, missing))}
+
+def run(
+    client, tables: dict[str, pd.DataFrame], frozen: Frozen, log_path: Path, now: datetime, days: int = DEFAULT_DAYS
+) -> RunResult:
+    """Predict and log every bout on events in the next `days` days, skipping any bout whose profiles failed to load."""
+    today = now.date()
+    check_up_to_date(_listing(client, EVENTS_URL), set(tables[EVENTS.name].event_id), today)
+    cards, events_skipped = scrape_cards(client, upcoming_listings(_listing(client, UPCOMING_URL), today, days))
+    if not cards and not events_skipped:
+        return RunResult(f"No events in the next {days} days.", 0, 0)
+
+    on_cards = {fid for card in cards for f in card.fights for fid in (f.fighter_1_id, f.fighter_2_id)}
+    needed = profiles_needed(tables, on_cards)
+    log.info("Fetching %d fighter profiles", len(needed))
+    fresh, failed = fetch_profiles(client, needed)
+    tables = with_profiles(tables, fresh)
 
     predicted_at = now.isoformat(timespec="seconds")
-    output, added = [], 0
+    output, added, bouts_skipped = [], 0, 0
     for card in cards:
+        usable = [f for f in card.fights if not {f.fighter_1_id, f.fighter_2_id} & failed]
+        for f in card.fights:
+            if f not in usable:
+                log.warning("Skipping bout %s on %s: a fighter profile failed to load", f.fight_id, card.event.event_id)
+        bouts_skipped += len(card.fights) - len(usable)
+        if not usable:
+            continue
+        card = replace(card, fights=usable)
         predictions = predict_card(frozen, tables, card, predicted_at)
         output.append(format_card(card, predictions))
         added += append_log(predictions, log_path)
-    output.append(
-        f"Model {frozen.version} ({frozen.hash[:12]}): {len(cards)} events, {added} new predictions logged to {log_path}"
-    )
-    return "\n\n".join(output)
+    summary = f"Model {frozen.version} ({frozen.hash[:12]}): {len(cards)} events, {added} new predictions logged"
+    summary += f" to {log_path}"
+    if events_skipped or bouts_skipped:
+        summary += f"\nSkipped {events_skipped} events and {bouts_skipped} bouts; rerun later to pick them up."
+    output.append(summary)
+    return RunResult("\n\n".join(output), events_skipped, bouts_skipped)
+
+
+def _positive_int(raw: str) -> int:
+    value = int(raw)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -199,17 +275,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", type=Path, default=MODEL_PATH, help="frozen model file")
     parser.add_argument("--log", type=Path, default=LOG_PATH, help="append-only prediction log")
     parser.add_argument("--delay", type=float, default=MIN_DELAY, help="seconds between requests (min 1.0)")
+    parser.add_argument("--days", type=_positive_int, default=DEFAULT_DAYS, help="only events this many days ahead")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
         frozen = load(args.model)
         client = UFCStatsClient(delay=args.delay)
-        print(run(client, load_tables(args.data_dir), frozen, args.log, datetime.now(timezone.utc)))
-    except (FileNotFoundError, ValueError, OutOfDateError) as e:
+        result = run(client, load_tables(args.data_dir), frozen, args.log, datetime.now(timezone.utc), args.days)
+    except (FileNotFoundError, ValueError, OutOfDateError, EmptyListingError) as e:
         print(f"Stopped: {e}", file=sys.stderr)
         return 1
-    return 0
+    print(result.report)
+    return 1 if result.has_skips else 0
 
 
 if __name__ == "__main__":
