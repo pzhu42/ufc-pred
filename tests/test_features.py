@@ -263,3 +263,116 @@ def test_running_twice_is_identical(tmp_path):
     write_features(second, tmp_path / "two.csv")
     assert (tmp_path / "one.csv").read_bytes() == (tmp_path / "two.csv").read_bytes()
     assert list(first.event_date) == sorted(first.event_date)
+
+
+# B beats C, then A beats B (B rated 1516 going in) and loses to C (C rated 1484 going in), then A fights D.
+FIGHTS_OPP = [
+    fight("g1", "2020-01-01", B, C, seconds=600),
+    fight("g2", "2020-03-01", A, B, seconds=300),
+    fight("g3", "2020-06-01", C, A, seconds=600),
+    fight("g4", "2021-01-01", A, D),
+]
+STATS_OPP = [
+    stats("g1", B, sig=(30, 60)),
+    stats("g1", C, sig=(20, 50)),
+    stats("g2", A, sig=(25, 50)),
+    stats("g2", B, sig=(5, 20)),
+    stats("g3", A, sig=(40, 80)),
+    stats("g3", C, sig=(50, 90)),
+]
+OPP_FEATURES = ["ufc_opp_elo_avg", "ufc_opp_elo_avg_l3", "ufc_best_win_elo", "ufc_elo_change_l3", "ufc_adj_sig_str_pm"]
+
+
+@pytest.fixture
+def opp(tmp_path):
+    return build(tmp_path, FIGHTS_OPP, STATS_OPP)
+
+
+def test_opponent_quality_is_hand_calculated(opp):
+    a = side(opp, "g4", A)
+    assert a["ufc_opp_elo_avg"] == pytest.approx((1516 + 1484) / 2)
+    assert a["ufc_opp_elo_avg_l3"] == pytest.approx(1500.0)
+    assert a["ufc_best_win_elo"] == pytest.approx(1516.0)
+    assert a["ufc_elo"] == pytest.approx(1499.233190, abs=1e-6)
+    assert a["ufc_elo_change_l3"] == pytest.approx(1499.233190 - 1500, abs=1e-6)
+    # g2: A lands 25 in 5 min = 5.0 against B, who had absorbed 20 in 10 min = 2.0 before. g3: 40 in 10 min = 4.0
+    # against C, who had absorbed 30 in 10 min = 3.0 before. Mean of 3.0 and 1.0.
+    assert a["ufc_adj_sig_str_pm"] == pytest.approx(2.0)
+
+    g3 = opp.set_index("fight_id").loc["g3"]
+    sign = 1 if g3.a_fighter_id == A else -1
+    assert g3.diff_ufc_opp_elo_avg == pytest.approx(sign * (1516 - 1500))
+    assert pd.isna(opp.set_index("fight_id").loc["g4"].diff_ufc_best_win_elo)
+
+
+def test_opponent_quality_is_null_without_usable_history(opp):
+    assert all(pd.isna(side(opp, "g4", D)[f]) for f in OPP_FEATURES)
+    b = side(opp, "g2", B)
+    assert b["ufc_opp_elo_avg"] == 1500.0 and b["ufc_best_win_elo"] == 1500.0
+    # C had no fights before g1, so B's only fight can't be adjusted.
+    assert pd.isna(b["ufc_adj_sig_str_pm"])
+    c = side(opp, "g3", C)
+    assert pd.isna(c["ufc_best_win_elo"]) and c["ufc_elo_change_l3"] == pytest.approx(-16.0)
+
+
+def test_best_win_ignores_draws_and_no_contests(tmp_path):
+    fights = [
+        fight("d0", "2019-06-01", B, "x"),
+        fight("d1", "2020-01-01", A, B, result="draw"),
+        fight("d2", "2020-02-01", A, C, result="no_contest", method="Overturned"),
+        fight("d3", "2020-03-01", A, D),
+    ]
+    a = side(build(tmp_path, fights), "d3", A)
+    assert pd.isna(a["ufc_best_win_elo"])
+    assert a["ufc_opp_elo_avg"] == pytest.approx((1516 + 1500) / 2)
+
+
+def test_last_three_opponent_features(tmp_path):
+    fights = [
+        fight("h0", "2019-06-01", B, "x"),
+        fight("h1", "2020-01-01", A, B),
+        *(fight(f"h{i}", f"2020-0{i}-01", A, f"o{i}") for i in (2, 3, 4)),
+        fight("h5", "2020-05-01", A, "o5"),
+    ]
+    a = side(build(tmp_path, fights), "h5", A)
+    assert a["ufc_opp_elo_avg"] == pytest.approx((1516 + 3 * 1500) / 4)
+    assert a["ufc_opp_elo_avg_l3"] == pytest.approx(1500.0)
+    assert a["ufc_best_win_elo"] == pytest.approx(1516.0)
+    assert a["ufc_elo"] == pytest.approx(1560.369582, abs=1e-6)
+    assert a["ufc_elo_change_l3"] == pytest.approx(1560.369582 - 1516.736307, abs=1e-6)
+
+
+def test_opponents_later_results_do_not_change_a_row(tmp_path, opp):
+    later = [
+        fight("c_later", "2020-09-01", "zzzz", C, method="KO/TKO", seconds=60),
+        fight("b_later", "2020-12-31", B, "yyyy", seconds=900),
+    ]
+    later_stats = [stats("c_later", "zzzz", sig=(99, 99)), stats("b_later", "yyyy", sig=(200, 200))]
+    changed = build(tmp_path, FIGHTS_OPP + later, STATS_OPP + later_stats)
+    pd.testing.assert_series_equal(opp.set_index("fight_id").loc["g4"], changed.set_index("fight_id").loc["g4"])
+
+
+def test_later_and_same_day_fights_do_not_change_opponent_features(tmp_path, opp):
+    after = build(tmp_path, FIGHTS_OPP + [fight("g5", "2021-06-01", D, C, seconds=100)], STATS_OPP + [stats("g5", D, sig=(80, 80))])
+    keep = ["g1", "g2", "g3", "g4"]
+    pd.testing.assert_frame_equal(opp[opp.fight_id.isin(keep)], after[after.fight_id.isin(keep)])
+
+    tournament = [
+        fight("q1", "1994-03-11", C, D, seconds=600),
+        fight("final", "1994-03-11", A, C, seconds=600),
+        fight("next", "1994-09-09", A, E),
+    ]
+    tournament_stats = [stats("q1", C, sig=(10, 20)), stats("q1", D, sig=(30, 40)), stats("final", A, sig=(60, 60))]
+    features = build(tmp_path, tournament, tournament_stats)
+    assert all(pd.isna(side(features, "final", A)[f]) for f in OPP_FEATURES)
+    nxt = side(features, "next", A)
+    # C's same-day semi-final doesn't count as earlier history: C was 1500 going into the final and had absorbed nothing yet.
+    assert (nxt["ufc_opp_elo_avg"], nxt["ufc_best_win_elo"]) == (1500.0, 1500.0)
+    assert pd.isna(nxt["ufc_adj_sig_str_pm"])
+
+
+def test_swapping_corners_keeps_opponent_features_identical(tmp_path, opp):
+    swapped = [
+        replace(f, fighter_1_id=f.fighter_2_id, fighter_2_id=f.fighter_1_id, result="fighter_2") for f in FIGHTS_OPP
+    ]
+    pd.testing.assert_frame_equal(opp, build(tmp_path, swapped, STATS_OPP))
