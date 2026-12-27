@@ -3,6 +3,7 @@ import hashlib
 import logging
 import sys
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
@@ -120,8 +121,9 @@ def _fights_with_dates(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 
 def check_missing_stats(fights: pd.DataFrame, stats: pd.DataFrame) -> pd.DataFrame:
-    """Log fights since STATS_EXPECTED_FROM that have no fight_stats rows. Returns those fights."""
-    missing = fights[(fights.event_date >= STATS_EXPECTED_FROM) & ~fights.fight_id.isin(stats.fight_id)]
+    """Log fights with a result since STATS_EXPECTED_FROM that have no fight_stats rows. Returns those fights."""
+    expected = (fights.event_date >= STATS_EXPECTED_FROM) & fights.result.notna()
+    missing = fights[expected & ~fights.fight_id.isin(stats.fight_id)]
     if missing.empty:
         log.info("All fights since %s have fight_stats rows", STATS_EXPECTED_FROM)
     else:
@@ -306,10 +308,14 @@ def fighter_features(history: list[Appearance], fight_date: str, fighter: dict |
     }
 
 
-def build_features(tables: dict[str, pd.DataFrame], start: str = START_DATE) -> pd.DataFrame:
+def build_features(
+    tables: dict[str, pd.DataFrame], start: str = START_DATE, upcoming: Collection[str] = ()
+) -> pd.DataFrame:
     """One row per decided, non-DQ fight on or after `start`, with fighters assigned to sides A and B.
 
-    Histories and Elo use every fight, including draws, no contests, DQs and fights before `start`.
+    Histories and Elo use every fight, including draws, no contests, DQs and fights before `start`. Fights in
+    `upcoming` are output too, with a null `a_win`. Each row only uses fights on earlier dates, so an upcoming
+    fight's own missing result never affects it.
     """
     fights = _fights_with_dates(tables)
     stats = tables[FIGHT_STATS.name]
@@ -319,11 +325,12 @@ def build_features(tables: dict[str, pd.DataFrame], start: str = START_DATE) -> 
     histories = build_histories(fights, stats, elo)
     fighters = {row["fighter_id"]: row for row in tables[FIGHTERS.name].to_dict("records")}
 
-    output = fights.result.isin(["fighter_1", "fighter_2"]) & (fights.method != "DQ") & (fights.event_date >= start)
+    decided = fights.result.isin(["fighter_1", "fighter_2"]) & (fights.method != "DQ")
+    output = (decided | fights.fight_id.isin(upcoming)) & (fights.event_date >= start)
     rows = []
     for i, fight in fights[output].iterrows():
         a, b = assign_sides(fight.fight_id, fight.fighter_1_id, fight.fighter_2_id)
-        winner = fight.fighter_1_id if fight.result == "fighter_1" else fight.fighter_2_id
+        winner = {"fighter_1": fight.fighter_1_id, "fighter_2": fight.fighter_2_id}.get(fight.result)
         row = {c: fight[c] for c in FIGHT_COLUMNS if c in fight}
         row |= {"a_fighter_id": a, "b_fighter_id": b, "gender": genders[i]}
         sides = {
@@ -335,7 +342,7 @@ def build_features(tables: dict[str, pd.DataFrame], start: str = START_DATE) -> 
         for name in NUMERIC_FEATURES:
             a_value, b_value = sides["a"][name], sides["b"][name]
             row[f"diff_{name}"] = a_value - b_value if a_value is not None and b_value is not None else None
-        row["a_win"] = int(winner == a)
+        row["a_win"] = int(winner == a) if winner else None
         rows.append(row)
 
     features = pd.DataFrame(rows, columns=COLUMNS)
