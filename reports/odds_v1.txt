@@ -1,0 +1,419 @@
+
+== Source ==
+nlbair/ufc-data ufc_all_fights_wide.csv
+https://github.com/nlbair/ufc-data  DOI 10.5281/zenodo.23458636
+downloaded 2026-12-28  sha256 d63add2ae5c5bafafab56c5cddde9620ec7501cca48ca912d35565f73e31dd61
+Odds are approximate closing odds: BestFightOdds ranges across books, bookmakers and timing unknown.
+Result columns from the source file were not loaded. Matching never uses fight results.
+
+== v1 refit ==
+fit    7036 fights  2001-02-23 to 2023-12-16
+test   1561 fights  2024-01-13 to 2026-12-12
+v1 fitted in memory on fights up to 2023-12-31, C=0.01, 37 inputs
+elo_lr C=0.01, chosen by time-ordered folds within the fit data
+overall test log loss 0.6386 (matches 0.6386)
+
+== Match rate ==
+matched 1445 / 1561  92.6%
+2024   510 /  511  99.8%
+2025   502 /  513  97.9%
+2026   433 /  537  80.6%
+Unmatched fights:
+        fight_id event_date                 a_name                b_name reject_reason
+bec3154a11df3299 2024-02-17  Alexander Volkanovski          Ilia Topuria          odds
+182ee320edb1b5ed 2025-07-19         Lukasz Brzeski            Ryan Spann          odds
+23c963be9de38205 2025-07-19          Roman Kopylov           Paulo Costa          odds
+5dde61734080ac4a 2025-07-19          Kevin Holland      Daniel Rodriguez          odds
+72e477b41f44e358 2025-07-19          Ateba Gautier       Robert Valentin          odds
+74099d470e8d2765 2025-07-19        Brunno Ferreira         Jackson McVey          odds
+798652dbea086910 2025-07-19        Marcin Prachnio           Jimmy Crute          odds
+a602c68147b752b2 2025-07-19           Carli Judice       Nicolle Caliari          odds
+a95b03e9b5a91e47 2025-07-19       Daniel Zellhuber       Michael Johnson          odds
+acc961fd5cf5c62e 2025-07-19                Dan Ige      Patricio Pitbull          odds
+d2cb92fdf6a497e9 2025-07-19      Vinicius Oliveira        Kyler Phillips          odds
+df2ed8b509fbdbdc 2025-07-19        Francisco Prado  Nikolay Veretennikov          odds
+e5fd7ef7ccf955b8 2026-09-05       Luis Felipe Dias Matthieu Letho-Duclos         names
+0768a3792443212d 2026-10-17            SuYoung You        Cody Chovancek     unmatched
+16f8c3c83d56a25a 2026-10-17       Erin Blanchfield  Jasmine Jasudavicius     unmatched
+250651ba9f60e12f 2026-10-17           Kyle Daukaus  Marc-Andre Barriault     unmatched
+3f8c17d553845f70 2026-10-17         Cristian Perez           Kyle Nelson     unmatched
+49707683a6ebf34c 2026-10-17           Mandel Nallo         Nate Landwehr     unmatched
+5192be72d199804c 2026-10-17         Louis Jourdain          Timmy Cuamba     unmatched
+856716a6ee05e0ca 2026-10-17          Jhonata Diniz          Tanner Boser     unmatched
+88247eaef34c209b 2026-10-17           Joel Faglier         Javad Mahjoub     unmatched
+b6ab5f1be3d3eb9e 2026-10-17           Nick Galanti        Julien Leblanc     unmatched
+c20c949ceba035f3 2026-10-17            Mike Malott       Joaquin Buckley     unmatched
+d9b442194ca25bd9 2026-10-17       Katlyn Cerminara     Mackenzie Stiller     unmatched
+f07778a744322922 2026-10-17         Melissa Croden      Chelsea Chandler     unmatched
+fb6b38c62d1a78be 2026-10-17          Steven Koslow        Chad Anheliger     unmatched
+02df66c779a72260 2026-10-24            Noah Gugnon           Kody Steele     unmatched
+1fa88509d87cc05e 2026-10-24          Daniel Santos            Bolaji Oki     unmatched
+23a6bddecfa23fcd 2026-10-24        Abubakar Vagaev         Jacob Malkoun     unmatched
+4081a5fe66569321 2026-10-24         Iasmin Lucindo       Nicolle Caliari     unmatched
+411ec0a245687c49 2026-10-24          Asaf Chopurov      Colby Thicknesse     unmatched
+6193cd89b1cd9a9e 2026-10-24 Abdul Rakhman Yakhyaev         Nikita Krylov     unmatched
+69aec85e917d47e6 2026-10-24         Abus Magomedov           Cam Rowston     unmatched
+8271c52b2987e021 2026-10-24           Losene Keita            Aaron Pico     unmatched
+8788a6dda6e64aff 2026-10-24       Alexander Volkov         Rizvan Kuniev     unmatched
+b9004bd72276a190 2026-10-24       Lone'er Kavanagh       Ramazan Temirov     unmatched
+c6bcc7e9fb90da47 2026-10-24         Dominick Reyes     Azamat Murzakanov     unmatched
+c70b4b6a8a5a3abb 2026-10-24          Nurullo Aliev          Grant Dawson     unmatched
+ce1388d6c7651d2e 2026-10-24  Alexander Volkanovski         Movsar Evloev     unmatched
+e262f5e588b149a6 2026-10-24               Petr Yan     Merab Dvalishvili     unmatched
+1bf2edb30de4c976 2026-10-31          Lucia Szabova        Tainara Lisboa     unmatched
+52d61656f77f6650 2026-10-31           Julian Erosa        JeongYeong Lee     unmatched
+6d7244be5589953c 2026-10-31              Tom Nolan        Renato Moicano     unmatched
+78b166a244a2b534 2026-10-31         Talita Alencar       Piera Rodriguez     unmatched
+8b2fcf7f83bf72b6 2026-10-31       Theodor Berggren     Rodrigo Sezinando     unmatched
+a7b3c1386172d083 2026-10-31         Farman Hasanov Jean-Paul Lebosnoyani     unmatched
+b6cee8bf625cc566 2026-10-31            Mickey Gall            Zach Reese     unmatched
+b74a628c5fa4ce55 2026-10-31           Ode Osbourne           Cody Durden     unmatched
+b7f8e619c7d9a7de 2026-10-31       Francis Marshall           Dakota Hope     unmatched
+d08ad0f685b82b5b 2026-10-31           Luana Santos           Yana Santos     unmatched
+d37d3af2529c3fd5 2026-10-31            Randy Brown          Jacobe Smith     unmatched
+f9bda28454d49c78 2026-10-31             Nick Klein         Joe Kropschot     unmatched
+1452e906a169875d 2026-11-07    Gabriella Fernandes          Karine Silva     unmatched
+1955773d3e42a616 2026-11-07         Lucas Fernando         Billy Elekana     unmatched
+1f9c3310eeb1fb93 2026-11-07            Davey Grant          Elijah Smith     unmatched
+397399a62874a00e 2026-11-07           Austin Bashi       Carlos Calderon     unmatched
+4e6c304705f82ce0 2026-11-07    Waldo Cortes Acosta         Johnny Walker     unmatched
+588347615984ec29 2026-11-07         Tatiana Suarez       Virna Jandiroba     unmatched
+85d62e821823ba69 2026-11-07           Ollie Schmid    Keiichiro Nakamura     unmatched
+869c3394cadfb23c 2026-11-07  Mantas Kondratavicius        Andre Petroski     unmatched
+9f33576489a0370c 2026-11-07            Jose Delano   Murtazali Magomedov     unmatched
+a21a21810258623e 2026-11-07        Gabriel Lorenco       Thomas Petersen     unmatched
+beda278798850354 2026-11-07           Marcos Degli          Mitch Raposo     unmatched
+cd446b8759b30093 2026-11-07           Seokhyeon Ko     Wellington Turman     unmatched
+d5bb4cadca484a31 2026-11-07     Priscila Cachoeira        Nina Milosevic     unmatched
+e2cd8521c8ba55b2 2026-11-07             Jose Souza         Jonny Parsons     unmatched
+2a4b33c38e7b16b0 2026-11-14          Donte Johnson         Cesar Almeida     unmatched
+30dbf1eceb2e1f8d 2026-11-14             Ciryl Gane            Josh Hokit     unmatched
+32112fd0aaf7fba2 2026-11-14           Amanda Nunes        Kayla Harrison     unmatched
+7c4d24762cdfdae5 2026-11-14         Charles Radtke      Stephen Thompson     unmatched
+93d70d9869c66ed1 2026-11-14              Juan Diaz          Alatengheili     unmatched
+9dbb5ad42f7801f9 2026-11-14           Jared Gordon      Melquizael Costa     unmatched
+aad8a97d1a0852a0 2026-11-14         Samuel Sanches            Evan Elder     unmatched
+b8e1d974531a3d86 2026-11-14          Caio Borralho      Yousri Belgaroui     unmatched
+cb2fd3afd5031f0d 2026-11-14      Terrance McKinney            Jim Miller     unmatched
+f11b0e41c0c97900 2026-11-14             Drew Dober          Chris Duncan     unmatched
+f24ca8e51be2ba77 2026-11-14          Macy Chiasson          Bia Mesquita     unmatched
+fdefe4d1a8ef2997 2026-11-14            Bilal Hasan           Luis Gurule     unmatched
+0488c8d91361ad0f 2026-11-21            Dom Mar Fan         Nikolas Motta     unmatched
+07ea5460ba2f04c6 2026-11-21      Aljamain Sterling        Kevin Vallejos     unmatched
+16abc15d8c49da5c 2026-11-21       Tahir Abdullayev         Jake Matthews     unmatched
+2b56b3fec86892ef 2026-11-21          Santiago Luna    Aleksandre Topuria     unmatched
+351ea63e6b4b119a 2026-11-21      Tallison Teixeira         Shamil Gaziev     unmatched
+3ea07d2afb794f82 2026-11-21          Shoaib Yousaf         John Mitchell     unmatched
+70a8f7eec6ea77ab 2026-11-21            Amir Albazi      Alessandro Costa     unmatched
+739aaa5e3a1e5ed1 2026-11-21             Dan Hooker          Brian Ortega     unmatched
+7ba7765e1a7cd03f 2026-11-21        Ikram Aliskerov       Jared Cannonier     unmatched
+7de3df8199eafe71 2026-11-21        Navajo Stirling        Jiri Prochazka     unmatched
+c3fa8091bc2428d7 2026-11-21        Diyar Nurgozhay           Alik Lorenz     unmatched
+c74522e1edb21972 2026-11-21          Asu Almabayev       Kyoji Horiguchi     unmatched
+0e287c6363802ad6 2026-12-05       Ivan Gnizditskiy      Uran Satybaldiev     unmatched
+2845a7f09fd15062 2026-12-05  Anvarbek Daniyalbekov        Robert Bryczek     unmatched
+31241b65fa0fe5a4 2026-12-05        Yaroslav Amosov     Ian Machado Garry     unmatched
+35d00e4a77a19584 2026-12-05           Elves Brener       Mateusz Rebecki     unmatched
+4f2e049d02f26379 2026-12-05           Ion Cutelaba      Magomed Tuchalov     unmatched
+51fbfbf4cf03da44 2026-12-05         Pavel Andrusca   Mahammadali Osmanli     unmatched
+6c09b1accf47db44 2026-12-05           JunYong Park           Marco Tulio     unmatched
+7cd50b27802ceefd 2026-12-05          Abdul Hussein           Hecher Sosa     unmatched
+87d213d3fe0bfe05 2026-12-05        Israel Adesanya         Roman Kopylov     unmatched
+9c85598e900044bd 2026-12-05          Islam Dulatov        Levan Chokheli     unmatched
+c66e44b14d9e423e 2026-12-05         Gabriel Santos            Luke Riley     unmatched
+c9ebf0a49e7c2d75 2026-12-05            Bruno Silva           Jafel Filho     unmatched
+dc9ec2aea2e29241 2026-12-05          Mairon Santos       Akbar Abdullaev     unmatched
+eff0e421e0dd4096 2026-12-05  Matthieu Letho-Duclos   Modestino Rodrigues     unmatched
+01751a4065e30e97 2026-12-12        Charles Johnson        Brandon Moreno     unmatched
+0bd7e99a90215a2e 2026-12-12      Michelle Montague Jacqueline Cavalcanti     unmatched
+117c4334392795ef 2026-12-12            Chris Ewert          Damian Pinas     unmatched
+1672a6875687af02 2026-12-12            Cody Haddon       Chris Gutierrez     unmatched
+25bb8c9f2ed3db5a 2026-12-12           Jared Gordon            King Green     unmatched
+2b9718094cda9645 2026-12-12         Quentin Pasley           Junior Tafa     unmatched
+5943397217cca7ae 2026-12-12            Ethyn Ewing        Kyler Phillips     unmatched
+5a4802117b3f5fc3 2026-12-12           Alex Pereira      Sergei Pavlovich     unmatched
+85c24307662b6ee2 2026-12-12      Malcolm Wellmaker           John Yannis     unmatched
+ec9714f18c5015fc 2026-12-12        Roque Conceicao          Nilson Rojas     unmatched
+fc11508eb5ae83b0 2026-12-12       Charles Oliveira           Diego Lopes     unmatched
+fe91bf61d1bfa9b1 2026-12-12          Shanelle Dyer           Angela Hill     unmatched
+
+== Name disagreements after fight ID match ==
+        fight_id event_date           a_name                b_name    odds_f1_name     odds_f2_name
+e5fd7ef7ccf955b8 2026-09-05 Luis Felipe Dias Matthieu Letho-Duclos Matthieu Duclos Luis Felipe Dias
+Likely aliases are listed in src/odds/aliases.csv and are not applied unless confirmed.
+
+== Margin on approximate closing odds ==
+average margin 0.0475  (open 0.0475)
+flagged below 0% or above 15%: 0
+(none)
+
+== Closing range of approximate closing odds ==
+average width 0.0396 probability points (max of the two fighters)
+flagged over 10%: 27
+        fight_id event_date                 a_name                  b_name close_range
+e6d4fdad2b3422d1 2024-03-30           Manon Fiorot        Erin Blanchfield    0.595238
+4a0db214d9721d6e 2025-12-06      Merab Dvalishvili                Petr Yan    0.414815
+eb9f9f61507497a5 2024-03-30             Rhys McKee          Chidi Njokuani    0.353535
+f59cefe16905d62c 2024-03-30        Connor Matthews          Dennis Buzukja    0.268986
+636b01ee49925e49 2024-03-30          Jamall Emmers           Nate Landwehr     0.24698
+f722b96ae6862843 2025-06-28             Joshua Van          Brandon Royval    0.226481
+637f792270a0c746 2024-08-03         Don'Tale Mayes           Shamil Gaziev    0.204934
+767b78b67c7da17c 2025-11-01       Yadier del Valle         Isaac Dulgarian    0.196457
+610a640a0cd81ce5 2026-05-02            Dom Mar Fan             Kody Steele    0.191667
+e30250daa73005a8 2024-03-30        Sedriques Dumas      Nursulton Ruziboev    0.182122
+ad487d1c6141d90a 2026-04-04 Abdul Rakhman Yakhyaev        Brendson Ribeiro    0.151147
+303018d7459323b4 2026-05-09          William Gomis            Pat Sabatini    0.150086
+b98bc1ecb94ef4a5 2025-10-04      Austin Vanderford          Ramiz Brahimaj    0.148668
+3e2bde19e752f64b 2024-07-27             King Green          Paddy Pimblett    0.137207
+075a102456080ab2 2024-08-17          Jesus Aguilar          Stewart Nicoll    0.136364
+03c2a836d033be8f 2025-02-08            Zhang Weili          Tatiana Suarez     0.12758
+edff38661bf2866b 2026-05-02     Gerald Meerschaert           Jacob Malkoun    0.126984
+1456a3f96ac7e35b 2024-02-17            Junior Tafa  Marcos Rogerio de Lima    0.126133
+f1bce0c9a3fa4bcb 2026-08-01       Michael Oliveira            Oban Elliott    0.123212
+7208e40818401e88 2026-06-14           Ilia Topuria          Justin Gaethje    0.119048
+00bde62cac38e5e9 2026-05-02          Vince Morales        Colby Thicknesse    0.110953
+0760bc02280574dd 2026-04-04        Thomas Petersen           Guilherme Pat    0.109017
+1ea9ad3b6e1cba79 2025-06-28         Beneil Dariush          Renato Moicano    0.108517
+bbe0f3653de9f6a8 2026-03-21              Shem Rock Abdul-Kareem Al-Selwady    0.106502
+91aa08e910fb4412 2024-03-30             Bill Algeo             Kyle Nelson    0.106443
+77df662671ce11c5 2024-08-03      Guram Kutateladze          Jordan Vucenic    0.101601
+dbf1ee1a1912c735 2026-03-28        Navajo Stirling             Bruno Lopes    0.101045
+
+== Matched metrics, approximate closing odds ==
+             fights  log_loss  brier  accuracy
+constant       1445    0.6931 0.2500    0.5000
+elo_lr         1445    0.6829 0.2450    0.5550
+v1             1445    0.6365 0.2230    0.6311
+market         1445    0.5815 0.1983    0.7031
+market_open    1445    0.6052 0.2086    0.6720
+
+== Matched metrics: debutant ==
+             fights  log_loss  brier  accuracy
+constant        265    0.6931 0.2500    0.5000
+elo_lr          265    0.6771 0.2420    0.5792
+v1              265    0.6687 0.2385    0.5472
+market          265    0.5531 0.1866    0.7094
+market_open     265    0.5814 0.1985    0.6849
+
+== Matched metrics: 1-2 fights ==
+             fights  log_loss  brier  accuracy
+constant        364    0.6931 0.2500    0.5000
+elo_lr          364    0.6887 0.2477    0.5453
+v1              364    0.6424 0.2261    0.5934
+market          364    0.5852 0.2010    0.6813
+market_open     364    0.6113 0.2124    0.6607
+
+== Matched metrics: 3+ fights ==
+             fights  log_loss  brier  accuracy
+constant        816    0.6931 0.2500    0.5000
+elo_lr          816    0.6823 0.2447    0.5515
+v1              816    0.6235 0.2166    0.6752
+market          816    0.5890 0.2009    0.7108
+market_open     816    0.6102 0.2103    0.6728
+
+== Matched metrics by year, approximate closing odds ==
+                  fights  log_loss  brier  accuracy
+year model                                         
+2024 constant        510    0.6931 0.2500    0.5000
+     elo_lr          510    0.6825 0.2449    0.5490
+     v1              510    0.6364 0.2232    0.6157
+     market          510    0.5799 0.1972    0.7118
+     market_open     510    0.6047 0.2086    0.6804
+2025 constant        502    0.6931 0.2500    0.5000
+     elo_lr          502    0.6811 0.2440    0.5588
+     v1              502    0.6337 0.2218    0.6454
+     market          502    0.5856 0.2006    0.6843
+     market_open     502    0.6071 0.2098    0.6653
+2026 constant        433    0.6931 0.2500    0.5000
+     elo_lr          433    0.6855 0.2461    0.5577
+     v1              433    0.6399 0.2242    0.6328
+     market          433    0.5787 0.1969    0.7148
+     market_open     433    0.6036 0.2074    0.6697
+
+== Matched log loss, v1 minus market (95% bootstrap over events, 2000 resamples, seed 0) ==
++0.0550  [+0.0398, +0.0702]
+Negative means v1 has lower log loss than the approximate closing odds.
+
+== Matched calibration: v1 ==
+         fights  mean_pred  win_rate
+bin                                 
+0.0-0.1       0        NaN       NaN
+0.1-0.2      12     0.1633    0.0833
+0.2-0.3      88     0.2614    0.1250
+0.3-0.4     231     0.3557    0.2641
+0.4-0.5     386     0.4492    0.4560
+0.5-0.6     403     0.5487    0.5360
+0.6-0.7     235     0.6448    0.6851
+0.7-0.8      77     0.7340    0.7273
+0.8-0.9      11     0.8335    0.8182
+0.9-1.0       2     0.9636    1.0000
+
+== Matched calibration: market (approximate closing odds) ==
+         fights  mean_pred  win_rate
+bin                                 
+0.0-0.1       2     0.0967    0.0000
+0.1-0.2      94     0.1597    0.1064
+0.2-0.3     173     0.2525    0.1850
+0.3-0.4     281     0.3487    0.3167
+0.4-0.5     196     0.4445    0.4133
+0.5-0.6     201     0.5493    0.5970
+0.6-0.7     234     0.6528    0.6197
+0.7-0.8     163     0.7492    0.7546
+0.8-0.9      97     0.8368    0.9278
+0.9-1.0       4     0.9131    0.7500
+
+== v1 log loss on matched against unmatched fights ==
+matched    1445 fights  log loss 0.6365
+unmatched   116 fights  log loss 0.6642
+
+== Does v1 add anything? No-intercept logistic regression on 2024, scored on 2025-2026 ==
+fit 510 fights in 2024, score 935 fights after 2024
+market log-odds only     log loss 0.5814  coef +1.2856
+market + v1 log-odds     log loss 0.5799  coefs market +1.1615, v1 +0.3202
+log loss, market+v1 minus market only  -0.0015  [-0.0048, +0.0020]
+(2000 event bootstrap resamples, seed 0)
+
+== Approximate closing odds moved more than 15 points from the open: 110 fights ==
+        fight_id event_date                  a_name                  b_name  market_open   market open_close_move
+f34e58d365bb37b1 2026-09-26      Vanessa Demopoulos         Yazmin Jauregui     0.861637 0.127243        0.734394
+d4127baf74b0e791 2024-08-24       Victoria Leonardo               Wang Cong     0.636904 0.124856        0.512048
+bfe4950b3de83e9c 2026-06-06             Junior Tafa         Iwo Baraniewski     0.697987 0.219124        0.478863
+3ea7d69a1238f26a 2024-03-02  Christian Leroy Duncan         Claudio Ribeiro     0.336352 0.763993        0.427641
+b20640f9b2634de1 2024-06-08              Puja Tomar      Rayanne dos Santos     0.613430 0.258074        0.355355
+5c73e0013b859664 2026-01-31            Sulangrangbo            Lawrence Lui     0.365469 0.703454        0.337985
+845b8653f9cf839c 2026-05-09         Joaquin Buckley              Sean Brady     0.275862 0.589049        0.313187
+903d588b30a471e8 2024-08-24           Josiane Nunes   Jacqueline Cavalcanti     0.609236 0.299228        0.310008
+ac56a1052c4c8f63 2025-12-13          Allen Frye Jr.           Guilherme Pat     0.688889 0.385429         0.30346
+d000cb692343cdcd 2025-12-13           Cesar Almeida     Cezary Oleksiejczuk     0.642857 0.342268         0.30059
+b9de363e6b406853 2024-05-04          Mauricio Ruffy         Jamie Mullarkey     0.383562 0.679858        0.296296
+9027e156c6f1988a 2025-11-22             Marek Bujlo          Denzel Freeman     0.627937 0.339395        0.288542
+bfd17ed83ec5b598 2026-03-21          Brando Pericic        Louie Sutherland     0.393299 0.674848        0.281548
+9d35723a53749931 2026-05-09           Roman Kopylov             Marco Tulio     0.667519 0.388519           0.279
+fec91da886d80200 2026-08-01           Milos Janicic             Noah Gugnon     0.798319 0.520956        0.277363
+f02c0adc4ae629c6 2026-03-07         Michael Johnson              Drew Dober     0.627937 0.357036        0.270901
+6f13fe34cb3ca906 2024-01-13     Waldo Cortes Acosta         Andrei Arlovski     0.563492 0.831810        0.268318
+f88dc6e0c29cff1d 2026-05-09         Yaroslav Amosov            Joel Alvarez     0.357143 0.624421        0.267278
+32bd7ed48f5aea7e 2024-03-02             Eryk Anders           Jamie Pickett     0.532468 0.799373        0.266906
+9785420602b452f7 2024-02-17       Merab Dvalishvili            Henry Cejudo     0.448559 0.711802        0.263243
+fc3825dd1b67e39d 2025-04-05      Cortavious Romious             ChangHo Lee     0.685393 0.424061        0.261332
+6e73ebbd089aff5e 2024-03-09      Benoit Saint Denis          Dustin Poirier     0.390764 0.651293        0.260529
+13380a8d6cdbb381 2026-08-08             Bruno Lopes         Diyar Nurgozhay     0.662874 0.406453        0.256421
+3d3dde60e3d59c1c 2024-03-09           Asu Almabayev              CJ Vergara     0.563492 0.815734        0.252242
+970f083af8368f57 2025-10-18             Cody Gibson              Aoriqileng     0.393299 0.631369         0.23807
+246fef4b19c3a7ed 2024-02-10            Trevin Giles           Carlos Prates     0.542744 0.305452        0.237292
+7bff1b7a45666e98 2026-09-26           Melissa Amaya              Tina Black     0.577703 0.347051        0.230652
+35c8223cc967fe0a 2024-11-16           Damon Jackson              Jim Miller     0.440205 0.663686        0.223481
+809ebb0cfdd01ce2 2026-09-05          Klaudia Sygula           Nora Cornolle     0.313199 0.529853        0.216654
+365e2d891b98b86d 2025-02-15         Jared Cannonier       Gregory Rodrigues     0.542744 0.326895        0.215848
+a7d397cd0f2ac93a 2024-03-02          Javid Basharat          Aiemann Zahabi     0.653465 0.868476        0.215011
+c64c6ba6eb1e1d06 2026-07-18          Tommy McMillen          Alberto Montes     0.428884 0.642819        0.213935
+9fab4b0ad082f670 2026-04-18          Julien Leblanc         Robert Valentin     0.609666 0.396589        0.213077
+91bf33ada75d6061 2025-02-01       Mayra Bueno Silva    Jasmine Jasudavicius     0.521739 0.310749         0.21099
+d0d99889c6abd8e1 2024-01-13              Phil Hawes         Brunno Ferreira     0.657475 0.446595         0.21088
+568ec6af4008355a 2026-09-19              Joshua Van       Alexandre Pantoja     0.372063 0.582170        0.210107
+d6e240c47ba6034d 2024-07-27         Muhammad Mokaev              Manel Kape     0.436508 0.646095        0.209587
+fc43d60cbd6b0e6a 2025-04-12            Sean Woodson                 Dan Ige     0.423102 0.632330        0.209229
+2a493f15e079a7ff 2025-02-15            Jose Delgado         Connor Matthews     0.603757 0.808695        0.204938
+ae50a1a655b1a8f6 2024-08-24              Neil Magny         Michael Morales     0.342525 0.137590        0.204935
+acc7392d48cc09a0 2024-03-16         Isaac Dulgarian     Christian Rodriguez     0.436508 0.638157        0.201649
+fef80c98b2fba70c 2026-04-04          Rafael Estevam             Ethyn Ewing     0.660469 0.459683        0.200786
+b989d4d7e220b3c1 2024-11-02          Aiemann Zahabi            Pedro Munhoz     0.443623 0.644402        0.200779
+7d3da3c4153717de 2025-10-25          Mackenzie Dern         Virna Jandiroba     0.356900 0.556425        0.199525
+34d5ec676fb5bce3 2026-05-30             Zhu Kangjie            Rodrigo Vera     0.311111 0.508208        0.197097
+2db0998b24c11ea0 2024-05-04           Caio Borralho              Paul Craig     0.622467 0.818335        0.195869
+3e2bde19e752f64b 2024-07-27              King Green          Paddy Pimblett     0.630940 0.438108        0.192833
+5344e76e26503716 2024-01-13           Nikolas Motta               Tom Nolan     0.436508 0.244068         0.19244
+919e3c5cc6999cb3 2024-10-26        Myktybek Orolbai         Mateusz Rebecki     0.521739 0.712159         0.19042
+e3d657dd88864ba7 2025-11-08              Hyder Amil           Jamall Emmers     0.372063 0.561330        0.189267
+7606f6b6c19f2d73 2025-11-15             Zhang Weili    Valentina Shevchenko     0.621115 0.436552        0.184563
+dec301fd5e99ca46 2025-10-18          Melissa Croden          Tainara Lisboa     0.357143 0.541296        0.184153
+a571c622ab89b3d9 2024-06-29       Mayra Bueno Silva           Macy Chiasson     0.675031 0.492117        0.182915
+5f8a92f10e5451ce 2024-06-29         Yanis Ghemmouri          Payton Talbott     0.282029 0.099584        0.182445
+00414fc5519233b4 2024-11-16             Mickey Gall          Ramiz Brahimaj     0.436508 0.617997        0.181489
+e6d4fdad2b3422d1 2024-03-30            Manon Fiorot        Erin Blanchfield     0.436508 0.617683        0.181175
+c9cef59a5de32219 2024-11-02             Cody Gibson          Chad Anheliger     0.542744 0.723745        0.181001
+a5558e8fec59a687 2024-07-27          Lukasz Brzeski             Mick Parkin     0.375000 0.194792        0.180208
+03c2a836d033be8f 2025-02-08             Zhang Weili          Tatiana Suarez     0.653148 0.473048        0.180101
+bc0b3c16246e0d1d 2026-05-30               Ding Meng              Jose Souza     0.688889 0.513026        0.175863
+225e93ebed9b71b8 2025-12-13           Isaac Thomson        Joanderson Brito     0.154589 0.329587        0.174997
+331ddc1141e934d1 2024-01-20        Charles Jourdain            Sean Woodson     0.467532 0.641889        0.174357
+3ab0d8b344d2ebea 2024-04-13     Deiveson Figueiredo          Cody Garbrandt     0.572060 0.744593        0.172534
+c456b1950208e0b2 2024-05-04              Jack Shore        Joanderson Brito     0.521739 0.349798        0.171941
+5304956aada097e8 2024-02-10         Darrius Flowers         Michael Johnson     0.603757 0.432184        0.171572
+cff81d681a01ae18 2026-03-14             Eryk Anders            Brad Tavares     0.372063 0.542947        0.170885
+e3cbd663732f4a98 2025-11-15            Pat Sabatini          Chepe Mariscal     0.357143 0.526196        0.169053
+58e5fc1914c4e641 2024-10-05           Carla Esparza        Tecia Pennington     0.557522 0.389126        0.168396
+01f7c28804746979 2024-04-13        Charles Oliveira         Arman Tsarukyan     0.521739 0.353385        0.168354
+dff2685afd98ed9e 2024-01-20           Polyana Viana       Gillian Robertson     0.448559 0.280436        0.168123
+e06bfd0100eccbad 2024-07-13          Mariya Agapova            Luana Santos     0.396243 0.228578        0.167665
+93ca562453f65b8d 2025-12-13        Melquizael Costa        Morgan Charriere     0.420168 0.587637        0.167469
+c1c9dfd0c0952f18 2026-05-30         Carlston Harris           Jake Matthews     0.357143 0.190173         0.16697
+bde635a4f345bc3e 2024-10-26             Bruno Silva         Ismail Naurdiev     0.572060 0.406180         0.16588
+f44ab9e9e4a89735 2026-08-08          Billy Ray Goff               Ty Miller     0.383142 0.219124        0.164018
+a5c5f76cf0a7c784 2026-02-07           Rizvan Kuniev         Jailton Almeida     0.225225 0.388483        0.163257
+00c6a2ef07ca51da 2024-12-14         Joaquin Buckley         Colby Covington     0.489166 0.652232        0.163067
+3bd159c1bed14700 2026-07-18            Jose Delgado            Austin Bashi     0.606701 0.443837        0.162864
+44cfbb8c3c356c65 2026-06-06          Jordan Leavitt        Joanderson Brito     0.225225 0.387802        0.162577
+5e8c710f9f27aff8 2024-02-24       Ronaldo Rodriguez            Denys Bondar     0.363096 0.525578        0.162482
+a6b211d8dab5edec 2026-06-06           Yuneisy Duben           Jeisla Chaves     0.136986 0.299227        0.162241
+2cbd53e43d3f606b 2024-08-24        Edmen Shahbazyan      Gerald Meerschaert     0.572060 0.734146        0.162086
+64829a32c78ab656 2026-08-08        Louie Sutherland           Jose Montanha     0.500000 0.661928        0.161928
+bbe0f3653de9f6a8 2026-03-21               Shem Rock Abdul-Kareem Al-Selwady     0.372063 0.533811        0.161748
+417049c7a3d65ccc 2024-04-27          Don'Tale Mayes            Caio Machado     0.622467 0.460736        0.161731
+8baff440b82afd2b 2024-03-09          Mateusz Gamrot        Rafael Dos Anjos     0.630940 0.792373        0.161433
+426e7a3de68117b0 2025-02-01         Shara Magomedov            Michael Page     0.478261 0.639012        0.160752
+dd229687cb62c871 2025-03-22           Marcin Tybura             Mick Parkin     0.567825 0.407430        0.160395
+a661c0bee7c8d5af 2026-04-18           Thiago Moises             Gauge Young     0.579832 0.421011        0.158821
+4e58bcc0d27042fd 2026-03-21             Danny Silva         Kurtis Campbell     0.467532 0.308728        0.158804
+0599f35e6679de02 2024-10-19           Darren Elkins           Daniel Pineda     0.427940 0.586103        0.158163
+e56403718205b494 2025-03-15        Brendson Ribeiro         Diyar Nurgozhay     0.383562 0.225723        0.157839
+ba8f219260e212f8 2024-03-02 Abdul-Kareem Al-Selwady          Loik Radzhabov     0.396243 0.554001        0.157758
+216bc9b661485017 2026-03-21         Ravena Oliveira           Shanelle Dyer     0.357143 0.199584        0.157559
+85c7a0f44aa3e10a 2026-04-18          Gokhan Saricam            Tanner Boser     0.420168 0.577532        0.157364
+ac4343150638b635 2025-11-08  Christian Leroy Duncan             Marco Tulio     0.562044 0.404702        0.157342
+07b357090cc91c2c 2025-02-15           Vince Morales            Elijah Smith     0.330993 0.487955        0.156962
+03de7404decde12f 2024-01-13           Marcus McGhee          Gaston Bolanos     0.521739 0.678616        0.156877
+ab105e5a56b5ee90 2024-01-20          Malcolm Gordon             Jimmy Flick     0.489166 0.645717        0.156551
+c47796e11a801e12 2026-06-06          Bryce Mitchell           Santiago Luna     0.688889 0.532715        0.156174
+514366f770553cc9 2026-10-03     Deiveson Figueiredo          Payton Talbott     0.313199 0.157318        0.155881
+7fc5f1dc2df84ac7 2025-08-23         Diyar Nurgozhay        Uran Satybaldiev     0.355271 0.509653        0.154382
+f01b97e864cb4b8b 2024-10-19                Rob Font          Kyler Phillips     0.336352 0.182529        0.153823
+dc6f6c8228390ebb 2026-02-21        Melquizael Costa                 Dan Ige     0.532468 0.686064        0.153597
+9676a4e9362e4bfd 2024-11-16            Bassil Hafez            Oban Elliott     0.436508 0.283068         0.15344
+b482d4452e4d0eee 2026-05-16             Luis Gurule            Daniel Barez     0.457256 0.609060        0.151803
+d5ebdf462c9b59b3 2026-08-15        Myktybek Orolbai          Jeremiah Wells     0.735161 0.886598        0.151437
+e05155c1b5c2dc74 2026-07-18               RJ Harris             Alvin Hines     0.642857 0.492184        0.150673
+e8aad69aace1d31f 2024-10-05          Austin Hubbard     Alexander Hernandez     0.351759 0.502124        0.150366
+d0d48877bf3724d1 2026-09-12                 Rongzhu             Rafa Garcia     0.420168 0.570277        0.150109
+
+== Check only: v1 against approximate closing odds, excluding fights that moved more than 15 points ==
+             fights  log_loss  brier  accuracy
+constant       1335    0.6931 0.2500    0.5000
+v1             1335    0.6324 0.2210    0.6390
+market         1335    0.5769 0.1963    0.7079
+market_open    1335    0.5937 0.2033    0.6880
+v1 minus market  +0.0555  [+0.0405, +0.0713]
+This is a timing check, not a replacement for the main result.
+
+== 20 biggest disagreements between v1 and approximate closing odds ==
+        fight_id event_date            a_name           b_name       v1   market  disagreement
+610a640a0cd81ce5 2026-05-02       Dom Mar Fan      Kody Steele 0.785506 0.339309      0.446197
+0fca825e14429c1f 2025-12-13   Yaroslav Amosov       Neil Magny 0.364576 0.804461      0.439885
+2ae33fce63a75df9 2025-02-15     Jesus Aguilar   Rafael Estevam 0.618865 0.190782      0.428083
+118c25bda9392140 2026-07-11    Gable Steveson   Elisha Ellison 0.475062 0.894170      0.419109
+0a598768f5c8d540 2025-07-26   Marcus Buchecha     Martin Buday 0.276661 0.689950      0.413289
+a6873fd459587d17 2026-08-22      Anthony Wint Terrance Chatman 0.469816 0.878403      0.408587
+bfe4950b3de83e9c 2026-06-06       Junior Tafa  Iwo Baraniewski 0.626912 0.219124      0.407788
+df5dac45fc585fb0 2025-06-07        Patchy Mix   Mario Bautista 0.220305 0.623056      0.402751
+62fbdd4f0bcd3c2a 2025-04-26   Ikram Aliskerov      Andre Muniz 0.378761 0.776899      0.398138
+9f4a0de31375ba04 2025-06-07      Jeka Saragih      JooSang Yoo 0.582461 0.187606      0.394855
+f1bce0c9a3fa4bcb 2026-08-01  Michael Oliveira     Oban Elliott 0.410090 0.801864      0.391773
+ed5b6681ab4e83e5 2024-10-05     Cesar Almeida    Ihor Potieria 0.389566 0.780876      0.391311
+9bff9fe298e63357 2025-06-28      Jacobe Smith       Niko Price 0.529787 0.919898      0.390110
+8d68863242695224 2025-01-11       Marco Tulio    Ihor Potieria 0.425377 0.814971      0.389594
+58eda5a58a89f739 2025-01-11   Preston Parsons     Jacobe Smith 0.565791 0.178265      0.387527
+c27bec45d5a29a2c 2026-04-04    Tommy McMillen  Manolo Zecchini 0.469023 0.856052      0.387030
+546f971f9d8e0a33 2025-10-11   Irina Alekseeva     Bia Mesquita 0.571806 0.189646      0.382160
+43e26b46cbb51985 2026-03-21   Iwo Baraniewski      Austen Lane 0.450965 0.832883      0.381918
+d4127baf74b0e791 2024-08-24 Victoria Leonardo        Wang Cong 0.506602 0.124856      0.381745
+3f2d637ffb324a51 2026-09-19 Robelis Despaigne      Tai Tuivasa 0.411020 0.779740      0.368720
