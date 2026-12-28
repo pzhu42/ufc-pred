@@ -230,9 +230,32 @@ It was run once on 2026-12-27, giving [`reports/final_test_v1.txt`](reports/fina
 | `elo_lr` | 0.6839 | 0.2454 | 55.5% |
 | v1 | 0.6386 | 0.2239 | 63.2% |
 
-v1 minus `elo_lr` log loss is −0.0453, with a 95% event bootstrap interval of −0.0561 to −0.0344, entirely below zero. v1 holds up out of sample. It beats `elo_lr` in every experience group and every year. Test log loss is a bit better than validation (0.6526), partly because the final fit uses two more years of fights, but it isn't low enough to suggest a leak. Single years and the sparse calibration bins are too noisy to read much into.
+v1 minus `elo_lr` log loss is −0.0453, with a 95% event bootstrap interval of −0.0561 to −0.0344, entirely below zero. v1 holds up out of sample. It beats `elo_lr` on log loss and Brier score in every experience group and every year. On accuracy it doesn't beat `elo_lr` for fights with a debutant (56.4% against 59.0% over 289 fights), a gap within noise at that size. Test log loss is a bit better than validation (0.6526), partly because the final fit uses two more years of fights, but it isn't low enough to suggest a leak. Single years and the sparse calibration bins are too noisy to read much into.
 
 v1 is now fixed. It won't be changed and re-scored on this test set; only fights after 2026-12-12 can give another clean test.
+
+## Predicting upcoming events
+
+```bash
+python -m src.ml.freeze              # once: fit v1 and elo_lr on every fight up to 2026-12-12
+python -m src.ml.predict             # before each card: predict and log events in the next 7 days
+python -m src.ml.predict --days 14   # look further ahead
+python -m src.ml.score_predictions   # after events: score the logged predictions
+```
+
+**Freeze.** Fits v1 (same inputs, C and fitting method) and `elo_lr` (C=0.01) once on every fight up to 2026-12-12. Saves the input names, scales, coefficients, fit cutoff and a SHA-256 hash of the content to `models/v1.json`. It refuses to overwrite that file, and refuses to run if the feature table doesn't reach the cutoff. Predictions load this file, check its hash and inputs, and never refit.
+
+**Predict.**
+1. Reads UFCStats' completed-events listing. If it lists an event dated before today (UTC) that isn't in `events.csv`, it stops: histories would be out of date. Backfill and rebuild the features first. Backfill only picks events up two days after they happen.
+2. Scrapes the upcoming-events listing and each event page through the normal client, never cached. Raises an error if the listing has no events at all. Only events dated after today's UTC date and at most 7 days ahead (`--days`, at least 1) are kept.
+3. Fetches a fresh profile, with the HTML cache off, for every fighter on those cards who is missing from `fighters.csv` or stored without a date of birth or height. Fresh profiles are used in memory only. If one can't be fetched or parsed, that bout isn't printed or logged, so a later run can pick it up. A profile that loads without a date of birth or height is still used, with a warning naming the fighter and the missing fields.
+4. Adds each card to the tables in memory with no result, and builds its rows with the normal feature code. One card at a time, so an unfought bout never counts as history for a later card. Nothing is written to `data/raw` or the HTML cache.
+5. Prints each bout with both fighters, v1's and Elo's win probabilities, and debutant flags.
+6. Appends to `predictions/v1.csv`: UTC time, model hash, event and fight IDs, event date, fighter IDs and names, v1 and Elo probabilities for fighter 1 (listed first on UFCStats), and a debut flag per fighter. Existing rows are never changed. A fight already logged with the same two fighters is skipped, so rerunning before an event logs only new, changed or previously skipped bouts.
+
+It exits non-zero if any event or bout was skipped, after logging the good predictions. No events in the window is a normal run and exits 0.
+
+**Score.** Matches predictions to completed fights by fight ID and both fighter IDs. Draws, no contests, DQs and cancelled fights are left out and counted. Cancelled includes bouts whose fighters changed after the prediction. Predictions for events not yet in `events.csv` are counted as pending. For the rest, it reports log loss, Brier score and accuracy for v1, Elo and a constant 0.5, and how often each model's favourite won against the average probability it gave them.
 
 ## Tests
 
@@ -240,4 +263,4 @@ v1 is now fixed. It won't be changed and re-scored on this test set; only fights
 pytest
 ```
 
-Scraper tests run against saved pages in `tests/fixtures/` and never hit the network. Feature tests use small hand-built tables with hand-calculated values. They check that a fight's own result and stats, later fights, same-day fights and corner order never change a row. Model tests use synthetic data only, and never touch the real test set.
+Scraper tests run against saved pages in `tests/fixtures/` and never hit the network. Feature tests use small hand-built tables with hand-calculated values. They check that a fight's own result and stats, later fights, same-day fights and corner order never change a row. Model tests use synthetic data only, and never touch the real test set. Prediction tests use a saved upcoming event page and hand-built tables. They check that a past fight with its result hidden gets the same features as in the feature table, that swapping corners swaps the probabilities, that the log is append-only, the date rule, the out-of-date check and scoring.
