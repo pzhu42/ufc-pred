@@ -17,6 +17,7 @@ data/raw/*.csv
 data/raw/*.db
 data/processed/*.csv
 data/cache/
+data/odds/
 *.pkl
 *.joblib
 

@@ -234,6 +234,28 @@ v1 minus `elo_lr` log loss is −0.0453, with a 95% event bootstrap interval of 
 
 v1 is now fixed. It won't be changed and re-scored on this test set; only fights after 2026-12-12 can give another clean test.
 
+## Odds comparison
+
+```bash
+python -m src.odds.load          # clean the local CSV into data/odds/cleaned.csv
+python -m src.ml.compare_odds    # writes reports/odds_v1.txt
+```
+
+This measures frozen v1 against bookmaker prices. It does not retune v1. `models/v1.json` is not used: that file was fitted through 2026-12-12, so it has already seen the test fights. The comparison refits v1 in memory on fights up to 2023-12-31 with `final_split` and `model.fit`, and stops unless overall test log loss is 0.6386, matching `reports/final_test_v1.txt`.
+
+The odds come from the local copy of [nlbair/ufc-data](https://github.com/nlbair/ufc-data) `ufc_all_fights_wide.csv` (DOI [10.5281/zenodo.23458636](https://doi.org/10.5281/zenodo.23458636)), downloaded 2026-12-28. SHA-256: `d63add2ae5c5bafafab56c5cddde9620ec7501cca48ca912d35565f73e31dd61`. The file is gitignored under `data/odds/` and is not downloaded again. Only fight ID, date, fighter IDs and names, and the American moneyline columns are read. Result columns are never loaded.
+
+Limits of that source:
+- Coverage is 2013-02-16 to 2026-10-10, so later 2026 test fights have no odds.
+- Prices are BestFightOdds opening lines and a closing range across books. The bookmakers and the exact capture time are unknown, so the comparison calls them **approximate closing odds**.
+- The opening line is the first BestFightOdds listing and may not have been available to bet.
+- Event dates can differ by a day between sources.
+- 38 fights in the file have no odds.
+
+Matching is by UFCStats fight ID, then the event date must agree within 1 day and both fighter names must agree after normalising case, accents, punctuation and name order. Odds are attached by fighter, never by listed position. A fight ID match whose date or names disagree is listed and left out. Fuzzy name matches are never accepted automatically; likely aliases sit in `src/odds/aliases.csv` with `confirmed=false` until you confirm them. Missing, duplicate and impossible odds are rejected. Fight results are never used to match or correct a row.
+
+Each American price is converted to an implied probability. For the close, the two ends of the range are converted and averaged. The bookmaker margin is removed by dividing each implied probability by their sum. The report uses only fights with valid matched odds. It gives log loss, Brier score and accuracy for 0.5, `elo_lr`, v1, the approximate closing odds and the opening odds, overall, by year and by experience group; a 95% event bootstrap interval for v1 minus market log loss; calibration tables; v1's log loss on matched against unmatched fights; two no-intercept logistic regressions fitted on 2024 (market log-odds only, and market plus v1) scored on 2025–2026; fights whose margin-free probability moved more than 15 points from open to close; closing-range width; and the 20 largest v1–market disagreements. There is no betting simulation.
+
 ## Predicting upcoming events
 
 ```bash
@@ -263,4 +285,4 @@ It exits non-zero if any event or bout was skipped, after logging the good predi
 pytest
 ```
 
-Scraper tests run against saved pages in `tests/fixtures/` and never hit the network. Feature tests use small hand-built tables with hand-calculated values. They check that a fight's own result and stats, later fights, same-day fights and corner order never change a row. Model tests use synthetic data only, and never touch the real test set. Prediction tests use a saved upcoming event page and hand-built tables. They check that a past fight with its result hidden gets the same features as in the feature table, that swapping corners swaps the probabilities, that the log is append-only, the date rule, the out-of-date check and scoring.
+Scraper tests run against saved pages in `tests/fixtures/` and never hit the network. Feature tests use small hand-built tables with hand-calculated values. They check that a fight's own result and stats, later fights, same-day fights and corner order never change a row. Model tests use synthetic data only, and never touch the real test set. Odds tests use hand-made prices and names only. They check conversion, margin removal, name matching, swapped fighter order, rejected bad rows, and that no 2024+ fights are used to fit v1. Prediction tests use a saved upcoming event page and hand-built tables. They check that a past fight with its result hidden gets the same features as in the feature table, that swapping corners swaps the probabilities, that the log is append-only, the date rule, the out-of-date check and scoring.
